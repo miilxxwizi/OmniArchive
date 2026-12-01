@@ -1,0 +1,101 @@
+# Проверка каждого изменения: тесты веб-части, Rust на Linux и Windows и распознавание речи на Linux
+# с настоящими моделями (русская речь синтезируется espeak-ng). Пакеты собирает release.yml.
+name: Проверка
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # системные библиотеки для сборки Tauri на Ubuntu
+  LINUX_DEPS: >-
+    build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev
+    libayatana-appindicator3-dev libssl-dev libgomp1
+
+jobs:
+  web:
+    name: Веб-часть
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  rust:
+    name: Rust · ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-22.04
+          - name: Windows
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Системные библиотеки
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --lib --all-targets -- -D warnings
+      - name: Тесты
+        working-directory: src-tauri
+        run: cargo test --lib
+
+  speech-linux:
+    name: Распознавание речи · Linux
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Системные библиотеки и синтез речи
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS espeak-ng sox libvulkan1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: speech
+      - name: Кэш моделей распознавания речи
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/omniarchive-build/downloads
+          key: stt-linux-${{ hashFiles('scripts/stt.js') }}
+      - name: Библиотека и модели (scripts/stt.js)
+        run: node scripts/stt.js
+      - name: Русская речь для проверки
+        run: |
+          espeak-ng -v ru -s 135 -w /tmp/speech.wav "Привет! Это проверка распознавания речи в приложении. Сегодня хорошая погода."
+          sox /tmp/speech.wav -r 16000 -c 1 -b 16 /tmp/speech16.wav
+      - name: Распознавание на настоящих моделях
+        working-directory: src-tauri
+        shell: bash
+        env:
+          OMNI_STT_TEST_DIR: /home/runner/.cache/omniarchive-build/stt/linux-x64
+          OMNI_STT_TEST_WAV: /tmp/speech16.wav
+        run: |
+          cargo test --lib real_engine -- --ignored --nocapture 2>&1 | tee /tmp/stt.txt
+          grep -qiE "провер|привет|погод" /tmp/stt.txt || { echo "::error::распознанный текст не похож на сказанное"; exit 1; }

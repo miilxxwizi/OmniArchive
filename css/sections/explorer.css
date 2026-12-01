@@ -1,0 +1,1043 @@
+/* OmniArchive · Проводник — боковое меню с разделами по типам, файлы значками и таблицей,
+ * панель сведений, окно просмотра, «Кратко о файле» и карточка хода сохранения.
+ * Селекторы ограничены корнем .explorer; окна просмотра и «Кратко» — своими классами
+ * (.modal-viewer, .modal-explain), карточка сохранения — .explorer-transfer.
+ * Ширины колонок зависят от области разделов (@container views), не от окна.
+ */
+
+.view-explorer { overflow: hidden; }
+
+.explorer {
+  --ex-side: 236px;
+  --ex-det: 312px;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--ex-side) minmax(0, 1fr) var(--ex-det);
+  border-top: 1px solid var(--border);
+}
+.explorer.no-details { grid-template-columns: var(--ex-side) minmax(0, 1fr); }
+.explorer.no-details .ex-details { display: none; }
+.explorer.details-over { grid-template-columns: var(--ex-side) minmax(0, 1fr); }
+
+/* ───────── боковое меню ───────── */
+.explorer .ex-side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 10px 10px;
+  border-right: 1px solid var(--border);
+}
+.explorer .ex-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 5px 0 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-3);
+  transition: border-color .15s, color .15s;
+}
+.explorer .ex-search:focus-within { border-color: var(--border-2); color: var(--text-2); }
+.explorer .ex-search > .i { width: 16px; height: 16px; }
+.explorer .ex-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.explorer .ex-search input::placeholder { color: var(--text-3); }
+.explorer .ex-search input::-webkit-search-cancel-button { display: none; }
+.explorer .ex-search-x {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--text-3);
+}
+.explorer .ex-search-x:hover { background: var(--hover); color: var(--text); }
+.explorer .ex-search-x .i { width: 14px; height: 14px; }
+
+.explorer .ex-sortbar { flex: none; display: flex; gap: 2px; }
+.explorer .ex-sort {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--text-2);
+  transition: background-color .12s, color .12s;
+}
+.explorer .ex-sort:hover, .explorer .ex-sort[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.explorer .ex-sort .i { width: 16px; height: 16px; }
+.explorer .ex-sort .ex-chev { width: 14px; height: 14px; color: var(--text-3); }
+.explorer .ex-sort-key { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.explorer .ex-dir { width: 32px; height: 32px; }
+.explorer .ex-dir .i { width: 16px; height: 16px; }
+.explorer .ex-sort:disabled, .explorer .ex-dir:disabled { opacity: .45; pointer-events: none; }
+
+.explorer .ex-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 4px -4px 0;
+  padding: 0 4px 6px;
+}
+.explorer .ex-place {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  color: var(--text-2);
+  transition: background-color .12s, color .12s;
+}
+.explorer .ex-place .i { width: 17px; height: 17px; }
+.explorer .ex-place:hover { background: var(--hover); color: var(--text); }
+.explorer .ex-place.on { background: var(--press); color: var(--text); }
+.explorer .ex-place.empty:not(.on):not(.quick) { color: var(--text-3); }
+.explorer .ex-place-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.explorer .ex-count { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.explorer .ex-heading { flex: none; padding: 14px 10px 6px; font-size: 12px; color: var(--text-3); }
+.explorer .ex-sub { position: relative; display: flex; flex-direction: column; gap: 1px; }
+.explorer .ex-sub::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 0;
+  bottom: 15px;
+  width: 1px;
+  background: var(--border-2);
+}
+.explorer .ex-place.child { height: 30px; padding-left: 37px; font-size: 13px; }
+.explorer .ex-twig { position: absolute; left: 18px; top: 50%; width: 9px; height: 1px; background: var(--border-2); }
+/* раздел появился вместе с первым файлом своего типа */
+.explorer .ex-place.fresh { overflow: hidden; animation: ex-place-in .3s ease-out; }
+@keyframes ex-place-in { from { height: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .explorer .ex-place.fresh { animation: none; } }
+
+/* «Избранное» как цель перетаскивания */
+.explorer.dragging-items .ex-place[data-place="favorites"] { outline: 1.5px dashed var(--border-2); outline-offset: -1.5px; }
+.explorer .ex-place.drop-target { background: var(--press); color: var(--text); outline: 1.5px dashed var(--text-2); outline-offset: -1.5px; }
+
+.explorer .ex-storage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 8px 2px;
+  border-top: 1px solid var(--border);
+}
+.explorer .ex-storage-row { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.explorer .ex-storage-row b { font-weight: 600; color: var(--text); }
+.explorer .ex-storage-row .i { width: 16px; height: 16px; color: var(--text-3); }
+.explorer .ex-link {
+  align-self: flex-start;
+  margin-left: 25px;
+  font-size: 12px;
+  color: var(--text-3);
+  text-decoration: underline;
+  text-decoration-color: var(--border-2);
+  text-underline-offset: 2px;
+}
+.explorer .ex-link:hover { color: var(--text); text-decoration-color: currentColor; }
+.explorer .ex-storage-note { margin-left: 25px; font-size: 11.5px; line-height: 1.4; color: var(--text-3); }
+
+/* ───────── центральная часть ───────── */
+.explorer .ex-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.explorer .ex-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px 8px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.explorer .ex-loc { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.explorer .ex-loc-icon { display: grid; color: var(--text-2); }
+.explorer .ex-loc-title { font: 600 16px/1.2 var(--font-display); white-space: nowrap; }
+.explorer .ex-loc-meta { min-width: 0; font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.explorer .ex-tools { flex: none; display: flex; align-items: center; gap: 2px; animation: fade-in .15s; }
+.explorer .ex-sel-count { margin-right: 6px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.explorer .icon-btn.on { color: var(--text); }
+
+.explorer .ex-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px 28px; outline: none; }
+.explorer .ex-body.is-list { padding-top: 0; }
+.explorer .ex-wait { height: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; color: var(--text-3); }
+
+/* значки */
+.explorer .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; }
+.explorer .ex-item { cursor: default; user-select: none; -webkit-user-drag: element; }
+.explorer .ex-tile {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background-color .12s, border-color .12s;
+}
+.explorer .ex-tile:hover, .explorer .ex-row:hover { background: var(--hover); }
+.explorer .ex-item.on { background: var(--press); border-color: var(--border-2); }
+.explorer .ex-body:focus .ex-item.cursor:not(.on) { border-color: var(--border-2); }
+.explorer .ex-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / .82;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+}
+.explorer .ex-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.explorer .ex-name {
+  width: 100%;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.explorer .ex-meta { max-width: 100%; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.explorer mark { background: var(--border-2); color: var(--text); border-radius: 3px; box-shadow: 0 0 0 1px var(--border-2); }
+.explorer .ex-star {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.explorer .ex-star .i { width: 12px; height: 12px; }
+@keyframes ex-flash { 0%, 35% { background: var(--surface-3); border-color: var(--text-3); } }
+.explorer .ex-item.flash { animation: ex-flash 1.8s var(--ease); }
+
+/* значок файла: лист, знак типа и расширение */
+:where(.explorer, .modal-viewer, .modal-explain) .ex-ficon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 66px;
+  color: var(--text-2);
+}
+:where(.explorer, .modal-viewer, .modal-explain) .ex-page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--surface-2);
+  stroke: var(--border-2);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+:where(.explorer, .modal-viewer, .modal-explain) .ex-fold { fill: var(--surface-3); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-glyph { position: relative; display: grid; margin-top: -8px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-glyph .i { width: 20px; height: 20px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  transform: translateX(-50%);
+  max-width: 46px;
+  padding: 1px 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-3);
+  font: 600 9.5px/1.35 var(--mono);
+  letter-spacing: .04em;
+  color: var(--text);
+  white-space: nowrap;
+}
+:where(.explorer, .modal-viewer, .modal-explain) .ex-ficon.lg { width: 86px; height: 106px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-ficon.lg .ex-glyph .i { width: 30px; height: 30px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-ficon.lg .ex-badge { bottom: 15px; max-width: 74px; padding: 2px 7px; font-size: 12px; border-radius: 5px; }
+
+/* таблица */
+.explorer .ex-list { display: flex; flex-direction: column; }
+.explorer .ex-lhead, .explorer .ex-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, .5fr) 88px 128px;
+  align-items: center;
+  column-gap: 14px;
+}
+.explorer .ex-lhead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 36px;
+  margin: 0 -18px 6px;
+  padding: 0 28px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.explorer .ex-lhead .ex-c { height: 100%; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.explorer .ex-lhead .ex-c:hover:not(:disabled) { color: var(--text); }
+.explorer .ex-lhead .ex-c.on { color: var(--text-2); }
+.explorer .ex-lhead .ex-c:disabled { cursor: default; }
+.explorer .ex-lhead .ex-c .i { width: 14px; height: 14px; }
+.explorer .ex-lhead .ex-c-size { justify-content: flex-end; }
+.explorer .ex-rows { display: flex; flex-direction: column; gap: 1px; }
+.explorer .ex-row {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  transition: background-color .12s, border-color .12s;
+}
+.explorer .ex-c-name { min-width: 0; display: flex; align-items: center; gap: 10px; }
+.explorer .ex-row .ex-name { flex: 0 1 auto; display: block; width: auto; min-width: 0; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.explorer .ex-row .ex-star { position: static; flex: none; width: 18px; height: 18px; background: none; border: 0; color: var(--text-2); }
+.explorer .ex-ricon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.explorer .ex-ricon .i { width: 15px; height: 15px; }
+.explorer .ex-row .ex-c-type, .explorer .ex-row .ex-c-size, .explorer .ex-row .ex-c-date {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.explorer .ex-row .ex-c-size { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* группы «Недавних» */
+.explorer .ex-group + .ex-group { margin-top: 18px; }
+.explorer .ex-group-title { display: flex; align-items: baseline; gap: 8px; margin: 0 4px 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.explorer .ex-group-title span { font-size: 12px; font-weight: 400; color: var(--text-3); }
+.explorer .is-list .ex-group:first-of-type .ex-group-title { margin-top: 4px; }
+
+.explorer .ex-rename {
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--text-3);
+  outline: 0;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  color: var(--text);
+  text-align: center;
+}
+.explorer .ex-row .ex-rename { flex: 1; width: auto; text-align: left; }
+
+.explorer .ex-elsewhere {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px auto 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-2);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.explorer .ex-elsewhere:hover { color: var(--text); background: var(--hover); }
+.explorer .ex-elsewhere .i { width: 15px; height: 15px; }
+
+/* пусто */
+.explorer .ex-hero, .explorer .ex-empty {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+.explorer .ex-hero { border: 1.5px dashed var(--border-2); border-radius: 22px; }
+.explorer .ex-hero-art, .explorer .ex-empty-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.explorer .ex-hero-art .i, .explorer .ex-empty-icon .i { width: 24px; height: 24px; }
+.explorer .ex-hero-title { font: 500 22px/1.3 var(--font-display); letter-spacing: -0.01em; }
+.explorer .ex-empty h3 { font: 500 18px/1.3 var(--font-display); }
+.explorer .ex-hero-text, .explorer .ex-empty p { max-width: 470px; margin-top: 8px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.explorer .ex-hero-actions { margin-top: 20px; }
+.explorer .ex-empty .btn { margin-top: 18px; }
+
+.explorer .ex-says { width: min(450px, 100%); margin-top: 26px; display: flex; flex-direction: column; gap: 6px; }
+.explorer .ex-say {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+  text-align: left;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.explorer .ex-say:hover { background: var(--surface-2); border-color: var(--border-2); color: var(--text); }
+.explorer .ex-say .i { width: 16px; height: 16px; color: var(--text-3); }
+.explorer .ex-say q { color: var(--text); quotes: "«" "»"; }
+
+/* файлы над разделом */
+.explorer .ex-drop {
+  position: absolute;
+  inset: 8px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  border: 1.5px dashed var(--text-3);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.explorer .ex-drop.on { opacity: 1; }
+.explorer .ex-drop-box { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); text-align: center; }
+.explorer .ex-drop-box .i { width: 30px; height: 30px; margin-bottom: 6px; color: var(--text); }
+.explorer .ex-drop-title { font-size: 17px; color: var(--text); }
+
+/* ───────── панель сведений ───────── */
+.explorer .ex-details { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+.explorer.details-over .ex-details {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(340px, 92%);
+  background: var(--surface);
+  border-left-color: var(--border-2);
+  box-shadow: var(--shadow-pop);
+  animation: ex-slide .18s var(--ease);
+}
+@keyframes ex-slide { from { opacity: 0; transform: translateX(12px); } }
+.explorer .ex-d-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 16px 24px; }
+.explorer .ex-d-preview {
+  flex: none;
+  height: 196px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.explorer.details-over .ex-d-preview { background: var(--surface-2); }
+.explorer .ex-d-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.explorer .ex-d-preview video { width: 100%; height: 100%; background: var(--bg-side); }
+.explorer .ex-d-preview[data-kind="audio"] { grid-template-rows: 1fr auto; gap: 10px; padding: 14px; }
+.explorer .ex-d-preview audio { width: 100%; height: 36px; }
+.explorer .ex-d-preview[data-kind="text"] { place-items: stretch; }
+.explorer .ex-d-stack { display: flex; justify-content: center; align-items: center; }
+.explorer .ex-d-stack .ex-ficon { margin: 0 -12px; }
+.explorer .ex-d-stack .ex-ficon:nth-child(1) { transform: rotate(-6deg) translateY(4px); }
+.explorer .ex-d-stack .ex-ficon:nth-child(3) { transform: rotate(6deg) translateY(4px); }
+.explorer .ex-d-name { font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.explorer .ex-d-type { margin-top: 3px; font-size: 12.5px; color: var(--text-3); }
+.explorer .ex-d-actions { display: flex; align-items: center; gap: 2px; }
+.explorer .ex-d-actions .btn { margin-right: 6px; }
+.explorer .ex-d-label { margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.explorer .ex-d-props { padding: 0 2px; }
+.explorer .ex-path { font: 11.5px/1.45 var(--mono); }
+.explorer .ex-dim { color: var(--text-3); }
+.explorer .ex-d-names { list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-2); }
+.explorer .ex-d-names li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explorer .ex-d-none { align-items: center; text-align: center; padding-top: 36px; }
+.explorer .ex-d-none .ex-d-name { margin-top: 2px; }
+.explorer .ex-d-none .ex-d-type { margin-top: -8px; }
+.explorer .ex-d-placeicon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.explorer .ex-d-placeicon .i { width: 22px; height: 22px; }
+.explorer .ex-d-hint { max-width: 260px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.explorer .ex-d-none .ex-d-label { margin: 10px 0 0; }
+.explorer .ex-d-none .ex-says { margin-top: 0; }
+.explorer .ex-d-none .ex-say { font-size: 12.5px; }
+
+/* текст и код */
+:where(.explorer) .ex-code {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font: 11.5px/1.6 var(--mono);
+  color: var(--text-2);
+  white-space: pre;
+  tab-size: 4;
+  counter-reset: ln;
+}
+:where(.explorer, .modal-viewer) .ex-line { display: block; min-height: 1.6em; }
+:where(.modal-viewer) .ex-code-full { font-size: 12.5px; padding: 14px 16px; }
+:where(.modal-viewer) .ex-code-full .ex-line { counter-increment: ln; }
+:where(.modal-viewer) .ex-code-full .ex-line::before {
+  content: counter(ln);
+  display: inline-block;
+  width: 3.4em;
+  margin-right: 1.2em;
+  text-align: right;
+  color: var(--text-3);
+  user-select: none;
+}
+:where(.explorer, .modal-viewer) .ex-code-wait, :where(.explorer, .modal-viewer) .ex-code-more { display: block; padding-top: 6px; font-family: var(--font); color: var(--text-3); }
+
+/* ───────── «Кратко о файле» ───────── */
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.explorer.details-over .ex-brief { background: var(--surface-2); }
+@keyframes ex-brief-flash { 0%, 40% { border-color: var(--text-2); } }
+:where(.explorer) .ex-brief.flash { animation: ex-brief-flash 1.6s var(--ease); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-title { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-title .i { width: 16px; height: 16px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-wait { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; color: var(--text-3); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-lead { font-size: 13.5px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-label { margin-bottom: 6px; font-size: 11.5px; font-weight: 600; color: var(--text-3); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-points { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-points li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-points li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: .62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-outline { list-style: none; display: flex; flex-direction: column; gap: 3px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-outline li { font-size: 12.5px; line-height: 1.45; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-outline.mono li { font: 12px/1.5 var(--mono); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-chip {
+  max-width: 100%;
+  padding: 2px 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  font-size: 12px;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.explorer, .modal-viewer, .modal-explain) .ex-chips.mono .ex-chip { border-radius: 6px; font: 11.5px/1.5 var(--mono); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 12.5px; line-height: 1.45; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-facts dt { color: var(--text-3); white-space: nowrap; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-facts dd { color: var(--text-2); overflow-wrap: anywhere; }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-warn { display: flex; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--text-3); }
+:where(.explorer, .modal-viewer, .modal-explain) .ex-brief-warn .i { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+
+/* ───────── окно просмотра (viewer.js, view-office.js, view-media.js) ───────── */
+.modal.modal-viewer { height: min(92vh, 1180px); max-height: none; }
+.modal-viewer .modal-head { padding-bottom: 10px; }
+.modal-viewer .modal-title { overflow-wrap: anywhere; }
+.modal-viewer .modal-body { display: flex; padding: 0 18px 12px; overflow: hidden; }
+.modal-viewer .modal-foot { justify-content: flex-start; padding-top: 10px; padding-bottom: 10px; }
+.modal-viewer .vw { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.modal-viewer .vw-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 32px; }
+.modal-viewer .vw-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.modal-viewer .vw-gap { flex: 1; }
+.modal-viewer .btn.on { background: var(--press); color: var(--text); }
+.modal-viewer .vw-back span { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-viewer .vw-seg { display: inline-flex; gap: 2px; margin-right: 6px; padding: 2px; border-radius: 10px; border: 1px solid var(--border); }
+.modal-viewer .vw-seg-btn { height: 26px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; color: var(--text-2); transition: background-color .12s, color .12s; }
+.modal-viewer .vw-seg-btn:hover { background: var(--hover); color: var(--text); }
+.modal-viewer .vw-seg-btn.on { background: var(--press); color: var(--text); }
+.modal-viewer .vw-note {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.modal-viewer .vw-main { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.modal-viewer .vw-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--bg-side);
+  border: 1px solid var(--border);
+  outline: none;
+}
+.modal-viewer .vw-stage-pic, .modal-viewer .vw-stage-frame { overflow: hidden; display: flex; }
+.modal-viewer .vw-side { flex: none; width: 330px; min-height: 0; overflow-y: auto; }
+.modal-viewer .vw-wait { height: 100%; min-height: 220px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; color: var(--text-3); }
+.modal-viewer .vw-pos { min-width: 64px; font-size: 12.5px; color: var(--text-3); text-align: center; font-variant-numeric: tabular-nums; }
+.modal-viewer .vw-dim { color: var(--text-3); }
+.modal-viewer .vw-pad { padding: 20px; }
+.modal-viewer .vw-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.modal-viewer .vw-more { padding: 14px; text-align: center; }
+
+/* картинка: «по размеру окна» или свой масштаб с прокруткой и перетаскиванием */
+.modal-viewer .vw-pic {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  display: flex;
+  outline: none;
+  cursor: grab;
+  background-color: var(--surface);
+  background-image: conic-gradient(var(--surface-2) 25%, transparent 0 50%, var(--surface-2) 0 75%, transparent 0);
+  background-size: 22px 22px;
+}
+.modal-viewer .vw-pic img { flex: none; margin: auto; display: block; user-select: none; }
+.modal-viewer .vw-pic.fit { overflow: hidden; cursor: zoom-in; }
+.modal-viewer .vw-pic.fit img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.modal-viewer .vw-pic.grab { cursor: grabbing; }
+.modal-viewer .vw-video { flex: 1; min-width: 0; width: 100%; height: 100%; background: var(--bg-side); }
+.modal-viewer .vw-frame { flex: 1; display: block; width: 100%; height: 100%; border: 0; background: var(--surface); }
+
+/* код и текст */
+.modal-viewer .vw-code {
+  min-width: max-content;
+  margin: 0;
+  padding: 12px 0;
+  font: 12.5px/1.6 var(--mono);
+  color: var(--text);
+  tab-size: 4;
+  counter-reset: ln;
+}
+.modal-viewer .vw-code.wrap { min-width: 0; }
+.modal-viewer .vw-line { display: grid; grid-template-columns: 4.6em max-content; column-gap: 1.1em; padding-right: 18px; white-space: pre; counter-increment: ln; }
+.modal-viewer .vw-code.wrap .vw-line { grid-template-columns: 4.6em minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
+.modal-viewer .vw-line::before {
+  content: counter(ln);
+  position: sticky;
+  left: 0;
+  padding-right: .5em;
+  text-align: right;
+  color: var(--text-3);
+  background: var(--bg-side);
+  user-select: none;
+}
+.modal-viewer .hl-k { color: var(--text); font-weight: 600; }
+.modal-viewer .hl-s { color: var(--text-2); }
+.modal-viewer .hl-c { color: var(--text-3); font-style: italic; }
+.modal-viewer .hl-n { color: var(--text); }
+.modal-viewer .hl-a { color: var(--text-2); }
+.modal-viewer .hl-t { color: var(--text); font-style: italic; }
+
+/* страница документа */
+.modal-viewer .vw-docwrap { display: flex; min-height: 100%; }
+.modal-viewer .vw-toc {
+  flex: none;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  width: 250px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 22px 8px 22px 12px;
+  border-right: 1px solid var(--border);
+}
+.modal-viewer .vw-toc-title { margin: 0 8px 8px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.modal-viewer .vw-toc-item {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-2);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal-viewer .vw-toc-item:hover { background: var(--hover); color: var(--text); }
+.modal-viewer .vw-toc-item.l2 { padding-left: 18px; }
+.modal-viewer .vw-toc-item.l3 { padding-left: 28px; font-size: 12px; }
+.modal-viewer .vw-doc {
+  flex: 1;
+  min-width: 0;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 44px 60px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.modal-viewer .vw-doc > :first-child { margin-top: 0; }
+.modal-viewer .vw-doc h1 { margin: 1.3em 0 .5em; font: 600 26px/1.3 var(--font-display); letter-spacing: -0.01em; }
+.modal-viewer .vw-doc h2 { margin: 1.3em 0 .5em; font: 600 21px/1.35 var(--font-display); }
+.modal-viewer .vw-doc h3 { margin: 1.2em 0 .45em; font: 600 17px/1.4 var(--font-display); }
+.modal-viewer .vw-doc h4, .modal-viewer .vw-doc h5, .modal-viewer .vw-doc h6 { margin: 1.1em 0 .4em; font-size: 15px; font-weight: 600; }
+.modal-viewer .vw-doc p { margin: 0 0 .8em; }
+.modal-viewer .vw-doc .vw-empty-p { height: .5em; margin: 0; }
+.modal-viewer .vw-doc .vw-subtitle { font-size: 1.12em; color: var(--text-2); }
+.modal-viewer .vw-doc ul, .modal-viewer .vw-doc ol { margin: 0 0 .8em; padding-left: 1.6em; }
+.modal-viewer .vw-doc li { margin: .2em 0; }
+.modal-viewer .vw-doc blockquote { margin: 0 0 1em; padding: 4px 0 4px 16px; border-left: 2px solid var(--border-2); color: var(--text-2); }
+.modal-viewer .vw-doc .vw-figure { margin: 1.1em 0; text-align: center; }
+.modal-viewer .vw-doc .vw-figure img, .modal-viewer .vw-doc img { max-width: 100%; height: auto; border-radius: 6px; }
+.modal-viewer .vw-doc .vw-inline-img { vertical-align: middle; }
+.modal-viewer .vw-doc .vw-table-wrap { margin: 0 0 1.1em; overflow-x: auto; }
+.modal-viewer .vw-doc table { border-collapse: collapse; font-size: 13.5px; line-height: 1.5; }
+.modal-viewer .vw-doc td, .modal-viewer .vw-doc th { padding: 6px 10px; border: 1px solid var(--border-2); vertical-align: top; text-align: left; }
+.modal-viewer .vw-doc th { background: var(--surface); font-weight: 600; }
+.modal-viewer .vw-doc td > :last-child, .modal-viewer .vw-doc th > :last-child { margin-bottom: 0; }
+.modal-viewer .vw-doc .vw-pagebreak { height: 1px; margin: 30px -44px; background: var(--border); }
+.modal-viewer .vw-doc .vw-link { text-decoration: underline; text-decoration-color: var(--border-2); text-underline-offset: 2px; }
+.modal-viewer .vw-doc code { padding: 1px 5px; border-radius: 5px; background: var(--surface-2); font: .9em var(--mono); }
+.modal-viewer .vw-doc pre, .modal-viewer .vw-doc .vw-pre {
+  margin: 0 0 1em;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font: 13px/1.55 var(--mono);
+  white-space: pre;
+}
+.modal-viewer .vw-doc pre code { padding: 0; background: none; }
+.modal-viewer .vw-doc hr { height: 1px; margin: 26px 0; border: 0; background: var(--border); }
+.modal-viewer .vw-doc .vw-chapter-sep { margin: 44px 0; }
+.modal-viewer .vw-noimg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-2);
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.modal-viewer .vw-noimg .i { width: 15px; height: 15px; }
+.modal-viewer .vw-book { margin-bottom: 30px; text-align: center; }
+.modal-viewer .vw-book h1 { margin-top: 0; }
+.modal-viewer .vw-plain { white-space: pre-wrap; font-size: 14.5px; }
+
+/* блокнот Jupyter */
+.modal-viewer .vw-nb-cell { margin: 0 0 18px; }
+.modal-viewer .vw-nb-md { margin: 0 0 12px; }
+.modal-viewer .vw-nb-in { margin-bottom: 4px; font: 12px var(--mono); color: var(--text-3); }
+.modal-viewer .vw-nb .vw-code { min-width: 0; overflow-x: auto; padding: 10px 0; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.modal-viewer .vw-nb .vw-line::before { background: var(--surface); }
+.modal-viewer .vw-nb-out { margin: 6px 0 0; padding: 6px 12px; border-left: 2px solid var(--border-2); font: 12.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
+.modal-viewer .vw-nb-out.err { color: var(--text); }
+.modal-viewer .vw-nb-img { max-width: 100%; margin-top: 8px; border-radius: 6px; }
+.modal-viewer .vw-nb-raw { font: 12.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
+
+/* таблицы */
+.modal-viewer .vw-sheet { height: 100%; display: flex; flex-direction: column; }
+.modal-viewer .vw-grid { flex: 1; min-height: 0; overflow: auto; }
+.modal-viewer .vw-cells { border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 1.4; }
+.modal-viewer .vw-cells th, .modal-viewer .vw-cells td { height: 27px; padding: 4px 9px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.modal-viewer .vw-cells td { min-width: 64px; max-width: 380px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+.modal-viewer .vw-cells td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.modal-viewer .vw-cells thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+  text-align: center;
+}
+.modal-viewer .vw-cells tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 46px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+  text-align: right;
+}
+.modal-viewer .vw-cells .vw-corner { left: 0; z-index: 3; }
+.modal-viewer .vw-cells .vw-head-row td { background: var(--surface); font-weight: 600; }
+.modal-viewer .vw-sheet-tabs { flex: none; display: flex; gap: 2px; padding: 6px; overflow-x: auto; border-top: 1px solid var(--border); }
+.modal-viewer .vw-sheet-tab { flex: none; height: 28px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.modal-viewer .vw-sheet-tab:hover { background: var(--hover); color: var(--text); }
+.modal-viewer .vw-sheet-tab.on { background: var(--press); color: var(--text); }
+
+/* презентации: размеры надписей — от ширины слайда (cqw) */
+.modal-viewer .vw-deck { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 24px; }
+.modal-viewer .vw-slide { width: min(100%, 1040px); margin: 0; }
+.modal-viewer .vw-slide-in {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+}
+.modal-viewer .vw-slide.is-hidden .vw-slide-in { opacity: .55; }
+.modal-viewer .vw-slide figcaption { margin-top: 6px; font-size: 12px; color: var(--text-3); text-align: center; }
+.modal-viewer .vw-sh { position: absolute; }
+.modal-viewer .vw-sh-text { display: flex; flex-direction: column; overflow: hidden; color: var(--text); }
+.modal-viewer .vw-sh-text[data-anchor="ctr"] { justify-content: center; }
+.modal-viewer .vw-sh-text[data-anchor="b"] { justify-content: flex-end; }
+.modal-viewer .vw-sh-text p { margin: 0 0 .15em; line-height: 1.2; overflow-wrap: anywhere; }
+.modal-viewer .vw-sh-text.title p { font-weight: 600; }
+.modal-viewer .vw-bul { display: inline-block; width: 1em; color: var(--text-2); }
+.modal-viewer .vw-sh-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.modal-viewer .vw-sh-chart {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  border: 1px dashed var(--border-2);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.modal-viewer .vw-sh-table table { width: 100%; height: 100%; border-collapse: collapse; }
+.modal-viewer .vw-sh-table td { padding: .3cqw .6cqw; border: 1px solid var(--border-2); vertical-align: top; }
+.modal-viewer .vw-sh-table p { margin: 0; line-height: 1.2; }
+
+/* архив */
+.modal-viewer .vw-arc { display: flex; flex-direction: column; min-height: 100%; }
+.modal-viewer .vw-arc-path {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--bg-side);
+  border-bottom: 1px solid var(--border);
+}
+.modal-viewer .vw-arc-path .i { width: 14px; height: 14px; }
+.modal-viewer .vw-crumb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px; font-size: 13px; color: var(--text-2); }
+.modal-viewer .vw-crumb:hover { background: var(--hover); color: var(--text); }
+.modal-viewer .vw-arc-list { display: flex; flex-direction: column; padding: 6px; }
+.modal-viewer .vw-arc-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 120px 120px;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--text);
+  text-align: left;
+}
+.modal-viewer .vw-arc-row:hover { background: var(--hover); }
+.modal-viewer .vw-arc-row.off { color: var(--text-2); cursor: default; }
+.modal-viewer .vw-arc-row.busy { opacity: .55; pointer-events: none; }
+.modal-viewer .vw-arc-ic { display: grid; place-items: center; color: var(--text-2); }
+.modal-viewer .vw-arc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal-viewer .vw-arc-size { font-size: 12.5px; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.modal-viewer .vw-arc-date { font-size: 12px; }
+:where(.explorer, .modal-viewer) .ex-ficon.sm { width: 22px; height: 27px; }
+:where(.explorer, .modal-viewer) .ex-ficon.sm .ex-glyph { display: none; }
+:where(.explorer, .modal-viewer) .ex-ficon.sm .ex-badge { bottom: 4px; max-width: 20px; padding: 0 2px; font-size: 6.5px; border-radius: 2px; }
+
+/* карточка: программа, неизвестный формат, сжатый файл */
+.modal-viewer .vw-info-card { max-width: 700px; margin: 0 auto; padding: 36px 24px 40px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.modal-viewer .vw-info-card h3 { font: 600 17px/1.35 var(--font-display); overflow-wrap: anywhere; }
+.modal-viewer .vw-info-card .ex-brief { width: 100%; margin-top: 10px; text-align: left; }
+.modal-viewer .vw-reason { display: flex; align-items: flex-start; gap: 8px; max-width: 580px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); text-align: left; }
+.modal-viewer .vw-reason .i { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.modal-viewer .vw-actions { display: flex; gap: 8px; margin-top: 8px; }
+.modal-viewer .vw-app-icon { width: 96px; height: 96px; object-fit: contain; }
+.modal-viewer .vw-libs { width: 100%; text-align: left; }
+
+/* звук, MIDI, шрифт, байты */
+.modal-viewer .vw-audio { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 32px; text-align: center; }
+.modal-viewer .vw-audio-meta h3 { font: 600 18px/1.35 var(--font-display); overflow-wrap: anywhere; }
+.modal-viewer .vw-audio-meta p { max-width: 560px; margin-top: 4px; font-size: 13px; line-height: 1.5; }
+.modal-viewer .vw-audio audio { width: min(560px, 100%); }
+.modal-viewer .vw-midi { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+.modal-viewer .vw-roll { --roll-note: var(--text-2); --roll-head: var(--text); flex: 1; width: 100%; min-height: 220px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); }
+.modal-viewer .vw-font { display: flex; flex-direction: column; gap: 22px; padding: 28px 34px 40px; }
+.modal-viewer .vw-font-big { font-size: 96px; line-height: 1.1; color: var(--text); overflow-wrap: anywhere; }
+.modal-viewer .vw-font-try { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-3); }
+.modal-viewer .vw-font-try input {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-2);
+  outline: 0;
+  background: var(--surface-2);
+  font-size: 14px;
+  color: var(--text);
+}
+.modal-viewer .vw-font-rows { display: flex; flex-direction: column; gap: 12px; }
+.modal-viewer .vw-font-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: baseline; gap: 12px; }
+.modal-viewer .vw-font-row p { line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
+.modal-viewer .vw-font-chars { font-size: 22px; line-height: 1.6; color: var(--text-2); overflow-wrap: anywhere; }
+.modal-viewer .vw-hex { padding: 12px 16px; font: 12.5px/1.65 var(--mono); }
+.modal-viewer .vw-hex-row { display: grid; grid-template-columns: 6.5em 40em auto; gap: 16px; white-space: pre; }
+.modal-viewer .vw-hex-off { color: var(--text-3); }
+.modal-viewer .vw-hex-t { color: var(--text-2); }
+
+@media (max-width: 1150px) {
+  .modal-viewer .vw-side { width: 270px; }
+  .modal-viewer .vw-toc { display: none; }
+  .modal-viewer .vw-doc { padding: 26px 26px 48px; }
+}
+@media (max-width: 860px) {
+  .modal-viewer .vw-side { display: none; }
+  .modal-viewer .vw-arc-row { grid-template-columns: 28px minmax(0, 1fr) 90px; }
+  .modal-viewer .vw-arc-date { display: none; }
+}
+
+/* ───────── окно «Кратко» о вложениях ИИ-панели ───────── */
+.modal-explain .ex-explain { display: flex; flex-direction: column; gap: 12px; }
+.modal-explain .ex-explain-head { display: flex; align-items: center; gap: 12px; }
+.modal-explain .ex-explain-head .ex-ficon { width: 36px; height: 44px; }
+.modal-explain .ex-explain-head .ex-glyph .i { width: 14px; height: 14px; }
+.modal-explain .ex-explain-head .ex-badge { bottom: 5px; max-width: 32px; padding: 0 3px; font-size: 7.5px; }
+.modal-explain .ex-explain-title { min-width: 0; display: flex; flex-direction: column; }
+.modal-explain .ex-explain-title b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.modal-explain .ex-explain-title span { font-size: 12px; color: var(--text-3); }
+
+/* ───────── кнопки раздела в верхней строке ───────── */
+.tb-slot[data-for="explorer"] .ex-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; border: 1px solid var(--border); }
+.tb-slot[data-for="explorer"] .ex-seg-btn {
+  width: 30px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--text-3);
+  transition: background-color .12s, color .12s;
+}
+.tb-slot[data-for="explorer"] .ex-seg-btn:hover { background: var(--hover); color: var(--text); }
+.tb-slot[data-for="explorer"] .ex-seg-btn.on { background: var(--press); color: var(--text); }
+.tb-slot[data-for="explorer"] .ex-seg-btn .i { width: 16px; height: 16px; }
+.tb-slot[data-for="explorer"] .icon-btn.on { background: var(--press); color: var(--text); }
+
+/* точка, от которой открывается контекстное меню */
+.ex-point { position: fixed; width: 1px; height: 1px; pointer-events: none; }
+
+/* ───────── карточка хода сохранения ───────── */
+.explorer-transfer {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--dock-h) + 14px);
+  z-index: 70;
+  width: min(330px, calc(100vw - 40px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-2);
+  box-shadow: var(--shadow-pop);
+  animation: toast-in .2s var(--ease);
+}
+.explorer-transfer.out { opacity: 0; transform: translateY(6px); transition: opacity .18s, transform .18s; }
+.explorer-transfer .xt-text { flex: 1; min-width: 0; }
+.explorer-transfer .xt-title { font-size: 13px; font-weight: 600; }
+.explorer-transfer .xt-sub { margin-top: 1px; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.explorer-transfer .xt-bar { height: 4px; margin-top: 8px; overflow: hidden; border-radius: 2px; background: var(--hover); }
+.explorer-transfer .xt-bar i { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--text); transition: width .2s linear; }
+
+/* ───────── ширина области разделов ───────── */
+@container views (max-width: 1240px) {
+  .explorer { --ex-side: 220px; --ex-det: 290px; }
+}
+@container views (max-width: 900px) {
+  .explorer { --ex-side: 200px; }
+  .explorer .ex-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+  .explorer .ex-lhead, .explorer .ex-row { grid-template-columns: minmax(0, 1fr) 80px 112px; }
+  .explorer .ex-lhead .ex-c-type, .explorer .ex-row .ex-c-type { display: none; }
+  .explorer .ex-sel-count { display: none; }
+}

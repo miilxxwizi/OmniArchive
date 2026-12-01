@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>OmniArchive</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/composer.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <!-- Каркас заполняет js/shell/shell.js; разделы подключаются в js/app.js -->
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <header class="topbar" id="topbar"></header>
+      <div class="views" id="views"></div>
+      <div class="dock" id="dock"></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+    </main>
+  </div>
+</body>
+</html>

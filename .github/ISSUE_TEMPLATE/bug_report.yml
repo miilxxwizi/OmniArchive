@@ -1,0 +1,58 @@
+name: Ошибка
+description: Что-то работает не так, как должно
+labels: [ошибка]
+body:
+  - type: markdown
+    attributes:
+      value: Спасибо, что сообщаете! Чем точнее описание, тем быстрее исправим. Об уязвимостях — не здесь, а по [SECURITY.md](../blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось
+      description: Что вы делали, что произошло и что ожидали увидеть.
+      placeholder: В Заметках сказал «Удали заметку Покупки» — заметка открылась, а не удалилась.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      placeholder: |
+        1. Открыть раздел …
+        2. Написать в ИИ-панели …
+        3. …
+  - type: input
+    id: version
+    attributes:
+      label: Версия OmniArchive
+      description: Окно «Локальные модели» или имя скачанного файла.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Система
+      options:
+        - Windows 11
+        - Windows 10
+        - Ubuntu / Debian / Mint
+        - Fedora / openSUSE
+        - другой Linux
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Модель и движок
+      description: Если ошибка связана с ИИ — какая модель выбрана и движок для процессора или видеокарты.
+      placeholder: Qwen3.5 4B, для процессора
+  - type: textarea
+    id: logs
+    attributes:
+      label: Журналы
+      description: |
+        Если ошибка в ответах модели или голосовом вводе — приложите конец журнала:
+        движок модели — `engine/server.log`, распознавание речи — `stt/engine.log` в папке данных
+        (`%LOCALAPPDATA%\com.omniarchive.app` на Windows, `~/.local/share/com.omniarchive.app` на Linux).
+      render: text

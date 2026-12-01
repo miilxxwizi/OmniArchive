@@ -1,0 +1,62 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OmniArchive",
+  "version": "1.0.0",
+  "identifier": "com.omniarchive.app",
+  "build": {
+    "frontendDist": "../.web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "OmniArchive",
+        "width": 1600,
+        "height": 900,
+        "minWidth": 960,
+        "minHeight": 540,
+        "center": true,
+        "maximized": true,
+        "theme": "Dark",
+        "backgroundColor": "#181818",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://omnifile.localhost http://omninote.localhost http://omniarc.localhost omnifile: omninote: omniarc:; media-src 'self' blob: http://omnifile.localhost http://omniarc.localhost omnifile: omniarc:; frame-src http://omnifile.localhost http://omniapp.localhost http://omniarc.localhost omnifile: omniapp: omniarc: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "copyright": "© 2026 miilxxwizi",
+    "category": "Productivity",
+    "shortDescription": "Рабочее пространство с локальным ИИ",
+    "longDescription": "Проводник, заметки, чаты с локальными моделями, веб-архив, планы и тайм-трекер в одном окне. Модели и распознавание речи работают на компьютере, без интернета.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Russian"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "publisher": "miilxxwizi",
+    "homepage": "https://github.com/miilxxwizi/OmniArchive",
+    "license": "MIT"
+  }
+}

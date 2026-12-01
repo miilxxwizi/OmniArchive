@@ -1,0 +1,134 @@
+# Выпуск: установщики для Windows (Setup и portable .exe) и Linux (.deb, .rpm, AppImage), проверка
+# пакета на чистой Ubuntu и страница выпуска на GitHub с контрольными суммами.
+# Запуск: git tag v1.2.3 && git push origin v1.2.3 (или вкладка Actions → «Выпуск» → Run workflow —
+# тогда без страницы выпуска, только файлы в артефактах).
+name: Выпуск
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Сборка · ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          # пакеты с Ubuntu 22.04 подходят для Ubuntu 22.04+, Debian 12+, Fedora 36+ (glibc 2.35+)
+          - name: Linux
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    env:
+      # linuxdeploy (AppImage) сам упакован в AppImage: на раннере без FUSE распаковываем его
+      APPIMAGE_EXTRACT_AND_RUN: 1
+      NO_STRIP: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Системные библиотеки (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file pkg-config libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libayatana-appindicator3-dev \
+            libgomp1 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-pulseaudio gstreamer1.0-libav libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
+      - name: Кэш сборки Rust
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.os == 'Windows' && '~\AppData\Local\OmniArchive-build\target' || '~/.cache/omniarchive-build/target' }}
+          key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+
+      - name: Кэш распознавания речи
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.os == 'Windows' && '~\AppData\Local\OmniArchive-build\downloads' || '~/.cache/omniarchive-build/downloads' }}
+          key: stt-${{ runner.os }}-${{ hashFiles('scripts/stt.js') }}
+
+      - run: npm ci
+
+      - name: Тесты
+        run: npm test
+
+      - name: Сборка
+        run: npm run dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omniarchive-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  # пакет с Ubuntu 22.04 ставится и запускается на более новой системе: окно, распаковка встроенного
+  # распознавания речи и загрузка русской модели — без экрана, в виртуальном X-сервере
+  smoke-linux:
+    name: Проверка пакета · Ubuntu 24.04
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: omniarchive-Linux
+          path: pkg
+      - name: Установка .deb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus-x11 ./pkg/OmniArchive_*_amd64.deb
+      - name: Запуск
+        shell: bash
+        run: |
+          log="$HOME/.local/share/com.omniarchive.app/stt/engine.log"
+          xvfb-run -a dbus-launch --exit-with-session omniarchive > /tmp/app.txt 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "модель на процессоре" "$log" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          echo "--- engine.log"; cat "$log" 2>/dev/null || true
+          echo "--- вывод приложения"; tail -n 40 /tmp/app.txt || true
+          pgrep -x omniarchive >/dev/null || { echo "::error::приложение не работает"; exit 1; }
+          grep -q "модель на процессоре" "$log" || { echo "::error::распознавание речи не запустилось"; exit 1; }
+          pkill -x omniarchive || true
+
+  publish:
+    name: Страница выпуска
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, smoke-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Контрольные суммы
+        working-directory: files
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Описание из CHANGELOG.md
+        shell: bash
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "OmniArchive $ver" > notes.md
+          cat notes.md
+      - name: Выпуск на GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" files/* --title "OmniArchive ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
