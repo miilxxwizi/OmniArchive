@@ -77,7 +77,8 @@ curl -fsSL https://raw.githubusercontent.com/miilxxwizi/OmniArchive/main/scripts
 
 ```bash
 sudo apt install ./OmniArchive_<версия>_amd64.deb          # Ubuntu, Debian, Mint
-sudo dnf install ./OmniArchive-<версия>-1.x86_64.rpm       # Fedora, openSUSE
+sudo dnf install ./OmniArchive-<версия>-1.x86_64.rpm       # Fedora
+sudo zypper install --allow-unsigned-rpm ./OmniArchive-<версия>-1.x86_64.rpm   # openSUSE
 chmod +x OmniArchive_<версия>_amd64.AppImage && ./OmniArchive_<версия>_amd64.AppImage   # любой дистрибутив
 ```
 
