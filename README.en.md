@@ -59,8 +59,9 @@ npm start                      # dev build (downloads speech recognition files o
 npm test                       # web tests, no browser needed
 cd src-tauri && cargo test --lib
 npm run dist                   # installers in dist/
-python -m http.server 8765     # UI preview in a browser: http://localhost:8765/?demo
 ```
+
+OmniArchive is a desktop app only — there is no web version. Dev mode uses the same data folders as the installed app; to keep your data untouched, put `{ "identifier": "com.omniarchive.dev" }` into `dev.json` and run `npm start -- --config dev.json`.
 
 Architecture, conventions and rules are documented in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Russian); see [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. Releases are built by GitHub Actions from a `v*` tag.
 

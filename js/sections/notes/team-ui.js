@@ -95,16 +95,13 @@ export async function inviteDialog(team, spaceId, toast) {
     try {
       const inv = await team.invite(spaceId);
       code = inv.code;
-      const preview = !team.native;
       body.innerHTML =
         '<label class="nb-field"><span>Код приглашения</span><textarea class="nb-input nt-code" rows="3" readonly spellcheck="false"></textarea></label>' +
-        (preview
-          ? '<p class="nt-dlg-note">Это превью в браузере: откройте вторую вкладку с адресом <b>?profile=friend#/notes</b> и войдите по этому коду. В приложении код работает между компьютерами.</p>'
-          : `<div class="nt-addr"><span>Адреса этого компьютера</span>${inv.addresses.map((a) => `<code>${esc(a)}:${inv.port}</code>`).join('')}</div>` +
-            '<ul class="nt-tips"><li>В одной сети (Wi-Fi, офис) — просто отправьте код.</li>' +
-            '<li>Через интернет — включите на обоих компьютерах VPN для локальной сети (Tailscale, ZeroTier, Radmin VPN) или пробросьте порт ' + inv.port + ' на роутере.</li>' +
-            '<li>Windows может спросить, разрешить ли OmniArchive доступ к сети, — разрешите для частных сетей.</li>' +
-            '<li>Подключиться можно, пока у вас открыто приложение. Данные идут напрямую между компьютерами.</li></ul>');
+        `<div class="nt-addr"><span>Адреса этого компьютера</span>${inv.addresses.map((a) => `<code>${esc(a)}:${inv.port}</code>`).join('')}</div>` +
+        '<ul class="nt-tips"><li>В одной сети (Wi-Fi, офис) — просто отправьте код.</li>' +
+        '<li>Через интернет — включите на обоих компьютерах VPN для локальной сети (Tailscale, ZeroTier, Radmin VPN) или пробросьте порт ' + inv.port + ' на роутере.</li>' +
+        '<li>Windows может спросить, разрешить ли OmniArchive доступ к сети, — разрешите для частных сетей.</li>' +
+        '<li>Подключиться можно, пока у вас открыто приложение. Данные идут напрямую между компьютерами.</li></ul>';
       body.querySelector('textarea').value = code;
     } catch (e) {
       body.innerHTML = `<p class="nt-dlg-note">Не удалось подготовить приглашение: ${esc((e && e.message) || e)}</p>`;

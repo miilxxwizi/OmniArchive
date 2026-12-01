@@ -1,9 +1,7 @@
 /* OmniArchive · Проводник — хранилище файлов.
  *
- * В приложении файлы и их список ведёт нативная часть (src-tauri/src/explorer.rs): файлы
- * копируются в папку данных приложения этого пользователя. В браузерном превью — IndexedDB
- * этого браузера (те же операции, без системных функций «Открыть» и «Показать в папке»).
- * Запись файла: { id, name, size, added, modified, opened, favorite, source } + вычисляемые
+ * Файлы и их список ведёт нативная часть (src-tauri/src/explorer.rs): файлы копируются в папку
+ * данных приложения этого пользователя. Запись файла: { id, name, size, added, modified, opened, favorite, source } + вычисляемые
  * ext, cat (раздел по типу) и used (последнее использование — для «Недавних»).
  */
 import { createBus } from '../../core/util.js';
@@ -47,22 +45,11 @@ export function nameError(name) {
   return '';
 }
 
-const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-
-function uniqueName(name, taken) {
-  if (!taken(name)) return name;
-  const [stem, ext] = splitExt(name);
-  for (let n = 2; ; n++) {
-    const c = `${stem} (${n})${ext}`;
-    if (!taken(c)) return c;
-  }
-}
-
 const abortError = () => new DOMException('Сохранение отменено', 'AbortError');
 
 // ───────── хранилище ─────────
 export function createStore(desktop) {
-  const backend = desktop ? nativeBackend(desktop) : browserBackend();
+  const backend = nativeBackend(desktop);
   const bus = createBus();
   const byId = new Map();
   let files = [];
@@ -90,9 +77,7 @@ export function createStore(desktop) {
   const changed = (why, ids = []) => bus.emit('change', { why, ids });
 
   const store = {
-    /** true — настольное приложение (файлы на диске), false — превью в браузере. */
-    native: backend.native,
-    /** Папка хранилища на диске ('' в превью). */
+    /** Папка хранилища на диске. */
     get dir() { return backend.dir; },
     get files() { return files; },
     get loaded() { return loaded; },
@@ -163,7 +148,7 @@ export function createStore(desktop) {
       changed('touch', [id]);
     },
 
-    /** Открыть программой по умолчанию (в превью — в новой вкладке). */
+    /** Открыть программой по умолчанию. */
     async open(id) {
       const e = byId.get(id);
       if (!e) return;
@@ -187,7 +172,6 @@ function nativeBackend(desktop) {
   const call = (cmd, args, options) => desktop.invoke(cmd, args, options);
   let dir = '';
   return {
-    native: true,
     get dir() { return dir; },
 
     async list() {
@@ -238,159 +222,6 @@ function nativeBackend(desktop) {
       }
       if (parts.length === 1) return parts[0];
       return new Blob(parts).arrayBuffer();
-    },
-  };
-}
-
-// ───────── превью в браузере: IndexedDB ─────────
-function browserBackend() {
-  let dbp = null;
-  const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-    const r = indexedDB.open('omni-explorer', 1);
-    r.onupgradeneeded = () => {
-      r.result.createObjectStore('files', { keyPath: 'id' });
-      r.result.createObjectStore('trash', { keyPath: 'id' });
-    };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-  async function run(name, mode, fn) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction(name, mode);
-      const req = fn(t.objectStore(name));
-      t.oncomplete = () => resolve(req ? req.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('операция с хранилищем браузера прервана'));
-    });
-  }
-  const get = (name, id) => run(name, 'readonly', (s) => s.get(id));
-  const put = (name, rec) => run(name, 'readwrite', (s) => s.put(rec));
-  const del = (name, id) => run(name, 'readwrite', (s) => s.delete(id));
-
-  let seq = 0;
-  const newId = () => Date.now().toString(16) + (seq++ & 0xfff).toString(16).padStart(3, '0');
-  const meta = ({ blob, ...m }) => m;
-  const blobs = new Map();          // id → Blob из IndexedDB
-  const urls = new Map();           // id → blob: адрес
-  let metas = [];
-
-  function dropUrl(id) {
-    const u = urls.get(id);
-    if (u) { URL.revokeObjectURL(u); urls.delete(id); }
-  }
-  async function sameBlob(a, b) {
-    if (!a || a.size !== b.size) return false;
-    for (let pos = 0; pos < a.size; pos += CHUNK) {
-      const [x, y] = await Promise.all([a.slice(pos, pos + CHUNK).arrayBuffer(), b.slice(pos, pos + CHUNK).arrayBuffer()]);
-      const ux = new Uint8Array(x), uy = new Uint8Array(y);
-      for (let i = 0; i < ux.length; i++) if (ux[i] !== uy[i]) return false;
-    }
-    return true;
-  }
-  async function patch(id, fn) {
-    const rec = await get('files', id);
-    if (!rec) throw new Error('файл не найден в проводнике');
-    fn(rec);
-    await put('files', rec);
-    const i = metas.findIndex((m) => m.id === id);
-    if (i >= 0) metas[i] = meta(rec);
-    return rec;
-  }
-  const taken = (name, except) => metas.some((m) => m.id !== except && sameName(m.name, name));
-
-  return {
-    native: false,
-    dir: '',
-
-    async list() {
-      await run('trash', 'readwrite', (s) => s.clear());   // корзина живёт до перезапуска, как в приложении
-      const all = await run('files', 'readonly', (s) => s.getAll());
-      blobs.clear();
-      for (const r of all) blobs.set(r.id, r.blob);
-      metas = all.map(meta);
-      return metas.map((m) => ({ ...m }));
-    },
-
-    async upload(file, { source }) {
-      await file.slice(0, 1).arrayBuffer();
-      const name = cleanName(file.name);
-      for (const m of metas.filter((x) => x.size === file.size && sameName(x.name, name))) {
-        if (await sameBlob(blobs.get(m.id), file)) return { entry: { ...m }, duplicate: true };
-      }
-      const now = Date.now();
-      const entry = {
-        id: newId(), name: uniqueName(name, (n) => taken(n)), size: file.size, added: now,
-        modified: file.lastModified || now, opened: 0, favorite: false, source,
-      };
-      await put('files', { ...entry, blob: file });
-      const rec = await get('files', entry.id);     // браузер хранит свою копию содержимого
-      blobs.set(entry.id, rec ? rec.blob : file);
-      metas.push(entry);
-      return { entry: { ...entry }, duplicate: false };
-    },
-
-    async rename(id, name) {
-      if (taken(name, id)) throw new Error(`файл «${name}» уже есть в проводнике`);
-      return meta(await patch(id, (r) => { r.name = name; }));
-    },
-
-    async remove(ids) {
-      for (const id of ids) {
-        const rec = await get('files', id);
-        if (!rec) continue;
-        await put('trash', rec);
-        await del('files', id);
-        metas = metas.filter((m) => m.id !== id);
-        blobs.delete(id);
-        dropUrl(id);
-      }
-      return [];
-    },
-
-    async restore(ids) {
-      const back = [];
-      for (const id of ids) {
-        const rec = await get('trash', id);
-        if (!rec) continue;
-        rec.name = uniqueName(rec.name, (n) => taken(n));
-        await put('files', rec);
-        await del('trash', id);
-        blobs.set(id, rec.blob);
-        metas.push(meta(rec));
-        back.push(meta(rec));
-      }
-      return back;
-    },
-
-    async favorite(ids, value) {
-      for (const id of ids) await patch(id, (r) => { r.favorite = value; });
-    },
-
-    async touch(id) {
-      const now = Date.now();
-      await patch(id, (r) => { r.opened = now; });
-      return now;
-    },
-
-    async open(e) {
-      window.open(this.url(e), '_blank', 'noopener');
-      return this.touch(e.id);
-    },
-
-    async reveal() {
-      throw new Error('«Показать в папке» работает в настольном приложении');
-    },
-
-    url(e) {
-      if (!urls.has(e.id) && blobs.has(e.id)) urls.set(e.id, URL.createObjectURL(blobs.get(e.id)));
-      return urls.get(e.id) || '';
-    },
-
-    async read(e, offset, length) {
-      const b = blobs.get(e.id);
-      if (!b) throw new Error('файл не найден в проводнике');
-      return b.slice(offset, offset + length).arrayBuffer();
     },
   };
 }

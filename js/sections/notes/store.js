@@ -1,15 +1,12 @@
 /* OmniArchive · Заметки — хранилище заметок, документов раздела и картинок.
  *
- * В приложении данные ведёт нативная часть (src-tauri/src/notes.rs) в папке данных этого
- * пользователя; в браузерном превью — IndexedDB браузера. Документы раздела — словарь терминов
- * ('terms'), командные пространства ('spaces'), чаты пространств ('chat-<id>').
- * Заметки записываются с задержкой (после паузы в правках) и при уходе из раздела.
- * В превью ?profile=<имя> в адресе даёт отдельного «пользователя» — так командную работу можно
- * проверить в двух вкладках одного браузера.
+ * Данные ведёт нативная часть (src-tauri/src/notes.rs) в папке данных этого пользователя.
+ * Документы раздела — словарь терминов ('terms'), командные пространства ('spaces'), чаты
+ * пространств ('chat-<id>'). Заметки записываются с задержкой (после паузы в правках) и при
+ * уходе из раздела.
  */
 import { createBus } from '../../core/util.js';
 
-export const PROFILE = (new URLSearchParams(location.search).get('profile') || '').replace(/[^\w-]/g, '').slice(0, 24);
 const WRITE_DELAY = 450;
 
 const MIME_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico' };
@@ -27,7 +24,7 @@ export function imageExt(file) {
 }
 
 export function createStore(desktop, { onError = () => {} } = {}) {
-  const backend = desktop ? nativeBackend(desktop) : browserBackend(PROFILE);
+  const backend = nativeBackend(desktop);
   const bus = createBus();
   const notes = new Map();
   const docs = new Map();
@@ -48,7 +45,6 @@ export function createStore(desktop, { onError = () => {} } = {}) {
   }
 
   const store = {
-    native: !!desktop,
     get dir() { return dir; },
     get loaded() { return loaded; },
     on: (fn) => bus.on('change', fn),
@@ -126,7 +122,7 @@ export function createStore(desktop, { onError = () => {} } = {}) {
     missingMedia: (names) => backend.missingMedia(names),
     mimeOf: (name) => EXT_MIME[String(name).split('.').pop()] || 'application/octet-stream',
 
-    /** Открыть ссылку в браузере. */
+    /** Открыть ссылку в браузере по умолчанию. */
     openUrl: (url) => backend.openUrl(url),
   };
 
@@ -153,101 +149,5 @@ function nativeBackend(desktop) {
     },
     missingMedia: (ids) => (ids.length ? call('notes_media_missing', { ids }) : Promise.resolve([])),
     openUrl: (url) => call('notes_open_url', { url }),
-  };
-}
-
-// ───────── превью в браузере: IndexedDB ─────────
-function browserBackend(profile) {
-  let dbp = null;
-  const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-    const r = indexedDB.open('omni-notes' + (profile ? '-' + profile : ''), 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('pages', { keyPath: 'id' });
-      d.createObjectStore('trash', { keyPath: 'id' });
-      d.createObjectStore('docs', { keyPath: 'key' });
-      d.createObjectStore('media', { keyPath: 'id' });
-    };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-  async function run(name, mode, fn) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction(name, mode);
-      const req = fn(t.objectStore(name));
-      t.oncomplete = () => resolve(req ? req.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('операция с хранилищем браузера прервана'));
-    });
-  }
-  const urls = new Map();
-  const blobs = new Map();
-  let seq = 0;
-
-  return {
-    async load() {
-      await run('trash', 'readwrite', (s) => s.clear());
-      const pages = await run('pages', 'readonly', (s) => s.getAll());
-      const list = await run('docs', 'readonly', (s) => s.getAll());
-      const docs = {};
-      for (const d of list) docs[d.key] = d.value;
-      return { dir: '', pages, docs };
-    },
-    // структурированное клонирование IndexedDB копирует объект — правки после записи не влияют
-    put: (id, page) => run('pages', 'readwrite', (s) => s.put(JSON.parse(JSON.stringify(page)))),
-    async remove(ids) {
-      for (const id of ids) {
-        const p = await run('pages', 'readonly', (s) => s.get(id));
-        if (!p) continue;
-        await run('trash', 'readwrite', (s) => s.put(p));
-        await run('pages', 'readwrite', (s) => s.delete(id));
-      }
-    },
-    async restore(ids) {
-      const back = [];
-      for (const id of ids) {
-        const p = await run('trash', 'readonly', (s) => s.get(id));
-        if (!p) continue;
-        await run('pages', 'readwrite', (s) => s.put(p));
-        await run('trash', 'readwrite', (s) => s.delete(id));
-        back.push(p);
-      }
-      return back;
-    },
-    doc: (key, value) => (value == null
-      ? run('docs', 'readwrite', (s) => s.delete(key))
-      : run('docs', 'readwrite', (s) => s.put({ key, value: JSON.parse(JSON.stringify(value)) }))),
-    async putMedia(bytes, ext, id) {
-      const name = id || `m${Date.now().toString(16)}${(seq++ & 0xffff).toString(16).padStart(4, '0')}.${ext}`;
-      if (!/^[\w-]{1,64}\.[a-z0-9]{2,5}$/.test(name)) throw new Error('неверное имя картинки');
-      const exists = await run('media', 'readonly', (s) => s.getKey(name));
-      if (!exists) await run('media', 'readwrite', (s) => s.put({ id: name, blob: new Blob([bytes], { type: EXT_MIME[ext] || '' }) }));
-      return name;
-    },
-    mediaUrl(name) {
-      if (urls.has(name)) return urls.get(name);
-      // адрес появится, когда картинка прочитается из IndexedDB; до тех пор — пусто
-      const url = '';
-      run('media', 'readonly', (s) => s.get(name)).then((rec) => {
-        if (!rec) return;
-        const u = URL.createObjectURL(rec.blob);
-        blobs.set(name, rec.blob);
-        urls.set(name, u);
-        for (const img of document.querySelectorAll(`img[data-media="${CSS.escape(name)}"]`)) img.src = u;
-      }).catch(() => {});
-      return url;
-    },
-    async mediaBytes(name) {
-      const rec = blobs.has(name) ? { blob: blobs.get(name) } : await run('media', 'readonly', (s) => s.get(name));
-      if (!rec) throw new Error('картинка не найдена');
-      return new Uint8Array(await rec.blob.arrayBuffer());
-    },
-    async missingMedia(ids) {
-      const out = [];
-      for (const id of ids) if (!(await run('media', 'readonly', (s) => s.getKey(id)))) out.push(id);
-      return out;
-    },
-    async openUrl(url) { window.open(url, '_blank', 'noopener'); },
   };
 }

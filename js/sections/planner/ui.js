@@ -423,7 +423,7 @@ export function createView(host, ctx, svc) {
   store.on(() => schedule());
   links.on(() => schedule());
   svc.on('split', (id) => { if (panel.id === id) panel.renderAI(); });
-  // узкая область — панель поверх задач (в скрытой панели превью ResizeObserver молчит — меряем
+  // узкая область — панель поверх задач (в свёрнутом окне ResizeObserver молчит — меряем
   // ещё и при отрисовке и при изменении окна)
   const measure = () => { if (root.clientWidth) root.classList.toggle('narrow', root.clientWidth < 860); };
   new ResizeObserver(measure).observe(root);

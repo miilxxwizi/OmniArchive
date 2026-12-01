@@ -7,6 +7,8 @@ src-tauri/target/
 src-tauri/gen/
 
 # локальные настройки редакторов и инструментов
+# своя копия для проверок: npm start -- --config dev.json
+/dev.json
 .vscode/
 .idea/
 *.log

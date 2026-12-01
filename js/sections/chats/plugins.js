@@ -140,8 +140,6 @@ export function createPlugins(store, models) {
     },
     /** Ход загрузки модели-плагина: { received, total } или null. */
     progress: (id) => models.progress(id),
-    /** Можно ли загрузить: модели — только в настольном приложении. */
-    canInstall: (p) => p.kind !== 'model' || models.canManage,
 
     install(id) {
       const p = get(id);

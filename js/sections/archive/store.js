@@ -1,12 +1,10 @@
 /* OmniArchive · Архив — хранилище: группы ленты, элементы, офлайн-копии страниц и медиа.
  *
- * В приложении данные ведёт нативная часть (src-tauri/src/archive.rs) в папке данных этого
- * пользователя; в браузерном превью — IndexedDB браузера. Документы раздела: группы ленты
- * ('groups' — порядок, названия и выжимки) и настройки ('settings').
+ * Данные ведёт нативная часть (src-tauri/src/archive.rs) в папке данных этого пользователя.
+ * Документы раздела: группы ленты ('groups' — порядок, названия и выжимки) и настройки ('settings').
  * Элементы записываются с задержкой (после паузы в правках) и при уходе со страницы; поля,
  * начинающиеся с «_», — служебное состояние интерфейса и не сохраняются.
- * Загрузка из сети для офлайн-копий: в приложении — нативная часть, в превью — fetch браузера
- * (чужие сайты ему обычно не отвечают — тогда сохраняется закладка).
+ * Страницы и картинки для офлайн-копий загружает тоже нативная часть (archive_fetch).
  */
 import { createBus } from '../../core/util.js';
 
@@ -42,7 +40,7 @@ export const mimeExt = (mime) => MIME_EXT[String(mime || '').split(';')[0].trim(
 const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (k && k[0] === '_' ? undefined : x)));
 
 export function createStore(desktop, { onError = () => {} } = {}) {
-  const backend = desktop ? nativeBackend(desktop) : browserBackend();
+  const backend = nativeBackend(desktop);
   const bus = createBus();
   const items = new Map();
   let groups = [];
@@ -65,7 +63,6 @@ export function createStore(desktop, { onError = () => {} } = {}) {
   const changed = (why, ids = []) => bus.emit('change', { why, ids });
 
   const store = {
-    native: !!desktop,
     get dir() { return dir; },
     get loaded() { return loaded; },
     /** Подписка на изменения: fn({ why, ids }). */
@@ -152,8 +149,7 @@ export function createStore(desktop, { onError = () => {} } = {}) {
       const bytes = data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
       return backend.putMedia(bytes, e);
     },
-    /** Адрес файла media для <img>/<video>/<iframe>. В превью адрес появляется не сразу —
-     *  элементы с data-media="<имя>" получат его сами. */
+    /** Адрес файла media для <img>/<video>/<iframe> (протокол omniarc). */
     mediaUrl: (name) => (name ? backend.mediaUrl(name) : ''),
     mimeOf: (name) => EXT_MIME[String(name || '').split('.').pop()] || 'application/octet-stream',
 
@@ -162,7 +158,7 @@ export function createStore(desktop, { onError = () => {} } = {}) {
     /** Картинка статьи → { name, mime, size }. */
     fetchMedia: (url, referer) => backend.fetchMedia(url, referer),
     openUrl: (url) => backend.openUrl(url),
-    /** Открыть папку архива (только в приложении). */
+    /** Открыть папку архива в системном проводнике. */
     reveal: () => backend.reveal(),
 
     /** Записать всё отложенное прямо сейчас. */
@@ -204,131 +200,5 @@ function nativeBackend(desktop) {
     fetchMedia: (url, referer) => call('archive_fetch_media', { url, referer: referer || null }),
     openUrl: (url) => call('archive_open_url', { url }),
     reveal: () => call('archive_reveal'),
-  };
-}
-
-// ───────── превью в браузере: IndexedDB ─────────
-function browserBackend() {
-  let dbp = null;
-  const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-    const r = indexedDB.open('omni-archive', 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('items', { keyPath: 'id' });
-      d.createObjectStore('trash', { keyPath: 'id' });
-      d.createObjectStore('pages', { keyPath: 'id' });
-      d.createObjectStore('docs', { keyPath: 'key' });
-      d.createObjectStore('media', { keyPath: 'id' });
-    };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-  async function run(name, mode, fn) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction(name, mode);
-      const req = fn(t.objectStore(name));
-      t.oncomplete = () => resolve(req ? req.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('операция с хранилищем браузера прервана'));
-    });
-  }
-  const urls = new Map();
-  let seq = 0;
-  const newName = (ext) => `a${Date.now().toString(16)}${(seq++ & 0xffff).toString(16).padStart(4, '0')}.${ext}`;
-
-  async function saveBlob(blob, ext) {
-    const name = newName(ext);
-    await run('media', 'readwrite', (s) => s.put({ id: name, blob }));
-    return name;
-  }
-  async function get(url) {
-    let r;
-    try {
-      r = await fetch(url, { credentials: 'omit', redirect: 'follow' });
-    } catch (e) {
-      throw new Error('в превью браузер не даёт читать чужие сайты — офлайн-копию сохраняет настольное приложение');
-    }
-    if (!r.ok) throw new Error(`сайт ответил ${r.status}`);
-    return r;
-  }
-
-  return {
-    async load() {
-      await run('trash', 'readwrite', (s) => s.clear());   // корзина живёт до перезапуска, как в приложении
-      const items = await run('items', 'readonly', (s) => s.getAll());
-      const list = await run('docs', 'readonly', (s) => s.getAll());
-      const docs = {};
-      for (const d of list) docs[d.key] = d.value;
-      return { dir: '', items, docs };
-    },
-    put: (id, item) => run('items', 'readwrite', (s) => s.put(item)),
-    async remove(ids) {
-      for (const id of ids) {
-        const it = await run('items', 'readonly', (s) => s.get(id));
-        if (!it) continue;
-        const page = await run('pages', 'readonly', (s) => s.get(id));
-        await run('trash', 'readwrite', (s) => s.put({ id, item: it, page: page ? page.html : null }));
-        await run('items', 'readwrite', (s) => s.delete(id));
-        if (page) await run('pages', 'readwrite', (s) => s.delete(id));
-      }
-    },
-    async restore(ids) {
-      const back = [];
-      for (const id of ids) {
-        const t = await run('trash', 'readonly', (s) => s.get(id));
-        if (!t) continue;
-        await run('items', 'readwrite', (s) => s.put(t.item));
-        if (t.page != null) await run('pages', 'readwrite', (s) => s.put({ id, html: t.page }));
-        await run('trash', 'readwrite', (s) => s.delete(id));
-        back.push(t.item);
-      }
-      return back;
-    },
-    doc: (key, value) => (value == null
-      ? run('docs', 'readwrite', (s) => s.delete(key))
-      : run('docs', 'readwrite', (s) => s.put({ key, value: clean(value) }))),
-    putPage: (id, html) => run('pages', 'readwrite', (s) => s.put({ id, html })),
-    async getPage(id) {
-      const p = await run('pages', 'readonly', (s) => s.get(id));
-      if (!p) throw new Error('офлайн-копия не найдена');
-      return p.html;
-    },
-    putMedia: (bytes, ext) => saveBlob(new Blob([bytes], { type: EXT_MIME[ext] || '' }), ext),
-    mediaUrl(name) {
-      if (urls.has(name)) return urls.get(name);
-      urls.set(name, '');
-      run('media', 'readonly', (s) => s.get(name)).then((rec) => {
-        if (!rec) return;
-        const u = URL.createObjectURL(rec.blob);
-        urls.set(name, u);
-        for (const el of document.querySelectorAll(`[data-media="${CSS.escape(name)}"]`)) el.src = u;
-      }).catch(() => urls.delete(name));
-      return '';
-    },
-    async fetchPage(url) {
-      const r = await get(url);
-      const ctype = r.headers.get('content-type') || '';
-      const mime = ctype.split(';')[0].trim().toLowerCase();
-      const charset = ((/charset=["']?([^;"']+)/i.exec(ctype) || [])[1] || '').toLowerCase();
-      const blob = await r.blob();
-      const ext = mimeExt(mime);
-      if (ext) {
-        if (blob.size > MAX_MEDIA) throw new Error('файл по ссылке больше 64 МБ');
-        return { url: r.url || url, status: r.status, mime, charset, size: blob.size, media: await saveBlob(blob, ext), bytes: new Uint8Array() };
-      }
-      if (blob.size > 12 << 20) throw new Error('страница больше 12 МБ');
-      return { url: r.url || url, status: r.status, mime, charset, size: blob.size, media: null, bytes: new Uint8Array(await blob.arrayBuffer()) };
-    },
-    async fetchMedia(url) {
-      const r = await get(url);
-      const blob = await r.blob();
-      const ext = mimeExt(blob.type || r.headers.get('content-type'));
-      if (!IMAGE_EXT.includes(ext)) throw new Error('по ссылке не картинка');
-      if (blob.size > 16 << 20) throw new Error('картинка больше 16 МБ');
-      return { name: await saveBlob(blob, ext), mime: EXT_MIME[ext], size: blob.size };
-    },
-    async openUrl(url) { window.open(url, '_blank', 'noopener'); },
-    async reveal() { throw new Error('папка архива открывается в настольном приложении'); },
   };
 }

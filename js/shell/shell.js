@@ -240,7 +240,7 @@ export function createShell({ modules = {} } = {}) {
       section: sec,
       root: entry.view,
       actions: entry.actions,                 // место для кнопок раздела в верхней строке
-      desktop,                                // мост к Tauri или null в браузере
+      desktop,                                // мост к нативной части (Tauri)
       /** Уведомление; каркас помечает его разделом — так «История» в Чатах видит ответ на команду.
        *  { silent: true } — только для «Истории», без показа (ответ уже на экране, например карточкой). */
       toast: (text, opts) => {
@@ -462,7 +462,7 @@ export function createShell({ modules = {} } = {}) {
 
   // ───────── клавиатура и окно ─────────
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'F11' && desktop) {
+    if (e.key === 'F11') {
       e.preventDefault();
       desktop.invoke('toggle_fullscreen').catch(() => {});
       return;
@@ -475,13 +475,11 @@ export function createShell({ modules = {} } = {}) {
     }
   });
 
-  // В приложении контекстное меню — только у полей ввода и выделенного текста.
-  if (desktop) {
-    document.addEventListener('contextmenu', (e) => {
-      if (isEditable(e.target) || String(window.getSelection())) return;
-      e.preventDefault();
-    });
-  }
+  // Системное контекстное меню — только у полей ввода и выделенного текста.
+  document.addEventListener('contextmenu', (e) => {
+    if (isEditable(e.target) || String(window.getSelection())) return;
+    e.preventDefault();
+  });
 
   models.load();
   render();

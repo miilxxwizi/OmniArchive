@@ -6,7 +6,6 @@
  * (без связи её можно читать). Одновременный набор в одном абзаце сливается (merge.js), правки
  * структуры (новые, удалённые, перенесённые блоки) применяются в порядке, в котором их получил
  * владелец. Курсоры участников видны в тексте.
- * В превью интерфейса две вкладки браузера (?profile=a и ?profile=b) соединяются через BroadcastChannel.
  */
 import { createBus, prefs } from '../../core/util.js';
 import {
@@ -15,7 +14,6 @@ import {
 import { cleanInline, codeHtml, htmlToText } from './sanitize.js';
 import { merge3 } from './merge.js';
 import { normalizeChart } from './chart.js';
-import { PROFILE } from './store.js';
 
 const VERSION = 1;
 const COLORS = 6;
@@ -134,12 +132,11 @@ function sanitizeProps(props, b) {
 
 const TEXT_FIELDS = new Set(['html', 'caption', 'cells']);
 
-// ───────── каналы связи ─────────
+// ───────── связь: TCP-соединения нативной части (team.rs) ─────────
 function nativeTransport(desktop) {
   const bus = createBus();
   desktop.listen('team:event', (ev) => bus.emit('event', ev.payload));
   return {
-    kind: 'native',
     on: (fn) => bus.on('event', fn),
     listen: () => desktop.invoke('team_listen', { port: null }),
     unlisten: () => desktop.invoke('team_unlisten').catch(() => {}),
@@ -149,80 +146,11 @@ function nativeTransport(desktop) {
   };
 }
 
-/** Превью: вкладки одного браузера, BroadcastChannel вместо сети. */
-function previewTransport() {
-  const bus = createBus();
-  const tab = uid('tab');
-  const links = new Map();         // свой номер → { tab, link, incoming }
-  const waiting = new Map();
-  let hosting = new Set(), seq = 0;
-  let ch = null;
-  try { ch = new BroadcastChannel('omni-team'); } catch (e) { ch = null; }
-  const post = (m) => { if (ch) ch.postMessage({ ...m, from: tab }); };
-  if (ch) ch.onmessage = (e) => {
-    const m = e.data;
-    if (!m || (m.to !== tab && m.to !== '*')) return;
-    if (m.k === 'syn' && hosting.has(m.space)) {
-      const id = ++seq;
-      links.set(id, { tab: m.from, link: m.link, incoming: true });
-      post({ k: 'ack', to: m.from, req: m.req, link: id });
-      bus.emit('event', { kind: 'open', link: id, incoming: true, addr: 'вкладка браузера' });
-    } else if (m.k === 'ack') {
-      const w = waiting.get(m.req);
-      if (!w) return;
-      waiting.delete(m.req);
-      clearTimeout(w.timer);
-      links.set(w.link, { tab: m.from, link: m.link, incoming: false });
-      w.resolve(w.link);
-    } else if (m.k === 'msg') {
-      const l = links.get(m.link);
-      if (l) bus.emit('event', { kind: 'message', link: m.link, data: m.data, incoming: l.incoming });
-    } else if (m.k === 'fin') {
-      const l = links.get(m.link);
-      if (!l) return;
-      links.delete(m.link);
-      bus.emit('event', { kind: 'close', link: m.link, incoming: l.incoming });
-    }
-  };
-  window.addEventListener('pagehide', () => { for (const [, l] of links) post({ k: 'fin', to: l.tab, link: l.link }); });
-  return {
-    kind: 'preview',
-    on: (fn) => bus.on('event', fn),
-    listen(spaces) { hosting = new Set(spaces); return Promise.resolve({ port: 0, addresses: ['preview'] }); },
-    unlisten() { hosting = new Set(); },
-    host(spaces) { hosting = new Set(spaces); },
-    connect(address) {
-      const space = String(address).replace(/^preview:/, '').replace(/:\d+$/, '');
-      return new Promise((resolve, reject) => {
-        if (!ch) { reject(new Error('этот браузер не поддерживает связь между вкладками')); return; }
-        const id = ++seq, req = uid('q');
-        const timer = setTimeout(() => { waiting.delete(req); reject(new Error('владелец пространства не в сети — откройте его вкладку')); }, 2500);
-        waiting.set(req, { resolve, link: id, timer });
-        post({ k: 'syn', to: '*', space, link: id, req });
-      });
-    },
-    send(link, msg) {
-      const l = links.get(link);
-      if (!l) return Promise.reject(new Error('соединение закрыто'));
-      post({ k: 'msg', to: l.tab, link: l.link, data: JSON.stringify(msg) });
-      return Promise.resolve();
-    },
-    close(link) {
-      const l = links.get(link);
-      if (!l) return Promise.resolve();
-      links.delete(link);
-      post({ k: 'fin', to: l.tab, link: l.link });
-      setTimeout(() => bus.emit('event', { kind: 'close', link, incoming: l.incoming }), 0);
-      return Promise.resolve();
-    },
-  };
-}
-
 // ───────── командная работа ─────────
 export function createTeam({ store, desktop, toast = () => {} }) {
-  const transport = desktop ? nativeTransport(desktop) : previewTransport();
+  const transport = nativeTransport(desktop);
   const bus = createBus();
-  const meKey = 'notes.me' + (PROFILE ? '.' + PROFILE : '');
+  const meKey = 'notes.me';
   let me = prefs.get(meKey, null);
   if (!me || !ID_RE.test(me.id || '')) { me = { id: uid('u'), name: '' }; prefs.set(meKey, me); }
 
@@ -860,7 +788,6 @@ export function createTeam({ store, desktop, toast = () => {} }) {
     if (hosts.has(space.id)) return hosts.get(space.id);
     const h = createAuthority(space);
     hosts.set(space.id, h);
-    if (transport.host) transport.host([...hosts.keys()]);
     const r = runtime(space.id);
     r.status = 'starting';
     // сам владелец — тоже участник: правки идут через тот же путь, что у всех
@@ -892,7 +819,7 @@ export function createTeam({ store, desktop, toast = () => {} }) {
     const uniq = [...new Set(list)];
     let lastErr = null;
     for (const a of uniq) {
-      const full = transport.kind === 'preview' ? `preview:${space.id}` : (/:\d+$/.test(a) || a.startsWith('[') ? a : `${a}:${space.port || 47800}`);
+      const full = /:\d+$/.test(a) || a.startsWith('[') ? a : `${a}:${space.port || 47800}`;
       try {
         const link = await transport.connect(full);
         if (!spaceOf(space.id)) { transport.close(link); return; }
@@ -916,7 +843,6 @@ export function createTeam({ store, desktop, toast = () => {} }) {
         return;
       } catch (e) {
         lastErr = e;
-        if (transport.kind === 'preview') break;
       }
     }
     r.status = 'offline';
@@ -933,7 +859,6 @@ export function createTeam({ store, desktop, toast = () => {} }) {
     onChat: (fn) => bus.on('chat', fn),
     onMedia: (fn) => bus.on('media', fn),
     get me() { return me; },
-    get native() { return transport.kind === 'native'; },
     setName(name) { me = { ...me, name: str(name, 60).trim() }; prefs.set(meKey, me); },
 
     /** Загрузить список пространств и включить их: свои — принимать подключения, чужие — подключиться. */
@@ -1040,7 +965,6 @@ export function createTeam({ store, desktop, toast = () => {} }) {
       if (h) h.close();
       hosts.delete(id);
       clients.delete(id);
-      if (transport.host) transport.host([...hosts.keys()]);
       for (const n of store.all().filter((x) => x.space === id)) { n.space = null; for (const b of n.blocks) delete b.revs; store.put(n); }
       spaces = spaces.filter((x) => x.id !== id);
       saveSpaces();

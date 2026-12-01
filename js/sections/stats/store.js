@@ -1,7 +1,7 @@
 /* OmniArchive · Статистика — хранилище: отрезки времени по месяцам, занятия и проекты, идущий таймер.
  *
- * В приложении данные ведёт нативная часть (src-tauri/src/stats.rs) в папке данных пользователя; в
- * браузерном превью — IndexedDB браузера. Отрезки лежат помесячно (файл месяца — массив отрезков,
+ * Данные ведёт нативная часть (src-tauri/src/stats.rs) в папке данных пользователя. Отрезки лежат
+ * помесячно (файл месяца — массив отрезков,
  * начавшихся в этом месяце): так тысячи сессий читаются быстро. Документы раздела: 'board' — занятия
  * и проекты, 'timer' — идущий таймер (пишется сразу), 'settings'.
  * Изменения записываются с задержкой (после паузы в правках) и при уходе со страницы; поля,
@@ -11,14 +11,13 @@ import { createBus } from '../../core/util.js';
 import { monthKey } from './model.js';
 
 const WRITE_DELAY = 400;
-const PROFILE = (new URLSearchParams(location.search).get('profile') || '').replace(/[^\w-]/g, '').slice(0, 24);
 
 /** Копия без служебных полей «_…» — для записи. */
 const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (k && k[0] === '_' ? undefined : x)));
 const byStart = (a, b) => a.start - b.start || a.created - b.created;
 
 export function createStore(desktop, { onError = () => {} } = {}) {
-  const backend = desktop ? nativeBackend(desktop) : browserBackend(PROFILE);
+  const backend = nativeBackend(desktop);
   const bus = createBus();
   const entries = new Map();          // id → отрезок
   let sorted = null;                  // кэш: отрезки по времени начала
@@ -54,7 +53,6 @@ export function createStore(desktop, { onError = () => {} } = {}) {
   }
 
   const store = {
-    native: !!desktop,
     get dir() { return dir; },
     get loaded() { return loaded; },
     /** Подписка на изменения: fn({ why, ids }). why: 'load' | 'put' | 'remove' | 'restore' | 'board' | 'timer'. */
@@ -159,45 +157,5 @@ function nativeBackend(desktop) {
     load: () => call('stats_load'),
     month: (month, list) => call('stats_month_put', { month, entries: list }),
     doc: (key, value) => call('stats_doc_put', { key, value }),
-  };
-}
-
-// ───────── превью в браузере: IndexedDB ─────────
-function browserBackend(profile) {
-  let dbp = null;
-  const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-    const r = indexedDB.open(profile ? `omni-stats-${profile}` : 'omni-stats', 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('months', { keyPath: 'key' });
-      d.createObjectStore('docs', { keyPath: 'key' });
-    };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-  async function run(name, mode, fn) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction(name, mode);
-      const req = fn(t.objectStore(name));
-      t.oncomplete = () => resolve(req ? req.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('операция с хранилищем браузера прервана'));
-    });
-  }
-  return {
-    async load() {
-      const months = {};
-      for (const m of await run('months', 'readonly', (s) => s.getAll())) months[m.key] = m.entries;
-      const docs = {};
-      for (const d of await run('docs', 'readonly', (s) => s.getAll())) docs[d.key] = d.value;
-      return { dir: '', months, docs };
-    },
-    month: (month, list) => (list.length
-      ? run('months', 'readwrite', (s) => s.put({ key: month, entries: list }))
-      : run('months', 'readwrite', (s) => s.delete(month))),
-    doc: (key, value) => (value == null
-      ? run('docs', 'readwrite', (s) => s.delete(key))
-      : run('docs', 'readwrite', (s) => s.put({ key, value: clean(value) }))),
   };
 }
