@@ -196,16 +196,16 @@ mod sys {
     use std::process::Command;
 
     fn run(cmd: &str, args: &[&str]) -> Option<String> {
-        let out = Command::new(cmd).args(args).output().ok()?;
+        // вывод без перевода («Mute: yes», «Volume: … 60% …») при любом языке системы
+        let out = Command::new(cmd).args(args).env("LC_ALL", "C").output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     }
 
-    /// «Volume: front-left: 39321 /  60% / -13.31 dB, …» → 60.
+    /// «Volume: front-left: 39321 /  60% / -13.31 dB, …» → 60. Цифры перед первым «%» (и «60 %»);
+    /// граница среза — всегда на границе символа, даже если перед числом не латиница.
     fn first_percent(s: &str) -> Option<f32> {
-        let end = s.find('%')?;
-        let head = &s[..end];
-        let start = head.rfind(|c: char| !c.is_ascii_digit()).map(|i| i + 1).unwrap_or(0);
-        head[start..].parse().ok()
+        let head = s[..s.find('%')?].trim_end();
+        head[head.trim_end_matches(|c: char| c.is_ascii_digit()).len()..].parse().ok()
     }
 
     pub fn get() -> Result<Option<f32>, String> {
@@ -248,6 +248,10 @@ mod sys {
         fn percent_from_pactl() {
             assert_eq!(super::first_percent("Volume: front-left: 39321 /  60% / -13.31 dB,   front-right: 39321 /  60%"), Some(60.0));
             assert_eq!(super::first_percent("нет процентов"), None);
+            assert_eq!(super::first_percent("Volume: mono: 60 % / -13 dB"), Some(60.0));
+            // буква в два байта прямо перед числом — без паники на границе символа
+            assert_eq!(super::first_percent("громкость60%"), Some(60.0));
+            assert_eq!(super::first_percent("громкость%"), None);
         }
     }
 }
