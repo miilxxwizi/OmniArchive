@@ -4,7 +4,7 @@
 
 # OmniArchive
 
-**A workspace with local AI**: files, notes, chats with a model, a web archive, tasks and a time tracker in one window.
+**A desktop app for Windows and Linux with local AI**: files, notes, chats with a model, an archive of articles and links, tasks and a time tracker in one window.
 Language models and speech recognition run on your own computer — no cloud, no subscriptions, no data leaving your machine.
 
 [![CI](https://github.com/miilxxwizi/OmniArchive/actions/workflows/ci.yml/badge.svg)](https://github.com/miilxxwizi/OmniArchive/actions/workflows/ci.yml)
@@ -56,12 +56,12 @@ The UI is plain HTML, CSS and JavaScript (ES modules, no bundler, no npm librari
 git clone https://github.com/miilxxwizi/OmniArchive.git && cd OmniArchive
 npm ci
 npm start                      # dev build (downloads speech recognition files once, ~520 MB)
-npm test                       # web tests, no browser needed
+npm test                       # JS tests (node --test)
 cd src-tauri && cargo test --lib
 npm run dist                   # installers in dist/
 ```
 
-OmniArchive is a desktop app only — there is no web version. Dev mode uses the same data folders as the installed app; to keep your data untouched, put `{ "identifier": "com.omniarchive.dev" }` into `dev.json` and run `npm start -- --config dev.json`.
+Dev mode uses the same data folders as the installed app; to keep your data untouched, put `{ "identifier": "com.omniarchive.dev" }` into `dev.json` and run `npm start -- --config dev.json`.
 
 Architecture, conventions and rules are documented in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Russian); see [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. Releases are built by GitHub Actions from a `v*` tag.
 
