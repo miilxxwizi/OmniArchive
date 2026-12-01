@@ -1,0 +1,322 @@
+/* OmniArchive — нижняя ИИ-панель, перетаскивание файлов, выбор модели и окно «Локальные модели». */
+
+/* Панель занимает постоянную полосу внизу; если поле растёт (несколько строк, вложения),
+ * оно поднимается поверх раздела, не сдвигая его. */
+.dock { flex: none; height: var(--dock-h); position: relative; z-index: 20; }
+
+.composer {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  width: min(860px, calc(100% - 48px));
+  padding: 7px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  transition: border-color .15s;
+}
+.composer:focus-within { border-color: var(--border-2); }
+
+/* место над панелью: карточка раздела (быстрый ответ модели) — поднимается вместе с полем */
+.cmp-above {
+  position: absolute;
+  left: 50%;
+  bottom: calc(40px + var(--cmp-h, 54px));
+  transform: translateX(-50%);
+  width: min(860px, calc(100% - 48px));
+  pointer-events: none;
+}
+.cmp-above > * { pointer-events: auto; }
+
+.cmp-row { display: flex; align-items: flex-end; gap: 4px; }
+.cmp-field { position: relative; flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 6px; }
+.cmp-input {
+  display: block;
+  width: 100%;
+  max-height: 208px;
+  padding: 8px 6px;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 22px;
+  overflow-y: auto;
+}
+.cmp-input::placeholder { color: var(--text-3); }
+.composer.dictating .cmp-input { display: none; }
+
+/* текст диктовки по ходу речи: на месте поля, тех же размеров; текст поля вокруг — приглушён,
+ * закреплённые фразы — обычным цветом, текущая фраза (ещё может измениться) — светлее */
+.cmp-live {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-height: 208px;
+  padding: 8px 6px;
+  overflow-y: auto;
+  font-size: 15px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.cmp-live .lv-ctx { color: var(--text-3); }
+.cmp-live .lv-tail { color: var(--text-2); }
+/* только что услышанные слова проявляются — видно, как текст растёт по ходу речи */
+.cmp-live .lv-new { animation: lv-in .3s ease-out; }
+@keyframes lv-in { from { opacity: 0; } }
+.cmp-live .lv-hint { color: var(--text-3); }
+.cmp-live .lv-end {
+  display: inline-block;
+  width: 2px;
+  height: 17px;
+  margin-left: 2px;
+  vertical-align: -3px;
+  border-radius: 1px;
+  background: var(--text-2);
+  animation: rec-pulse 1.3s ease-in-out infinite;
+}
+.composer.busy .cmp-live .lv-end { display: none; }
+
+.cmp-btn {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-2);
+  transition: background-color .15s, color .15s;
+}
+.cmp-btn:hover { background: var(--hover); color: var(--text); }
+.cmp-btn.on { background: var(--press); color: var(--text); }
+.cmp-btn:disabled { opacity: .35; pointer-events: none; }
+
+.cmp-model {
+  flex: none;
+  height: 34px;
+  max-width: 220px;
+  margin-bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px 0 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text-2);
+  transition: background-color .15s, color .15s;
+}
+.cmp-model:hover, .cmp-model[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.cmp-model:disabled { opacity: .35; pointer-events: none; }
+.m-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+.cmp-model.has-model { color: var(--text); }
+.cmp-model.has-model .m-dot { background: var(--text); border-color: var(--text); }
+.m-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-chev { width: 15px; height: 15px; color: var(--text-3); }
+
+.cmp-send {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: background-color .15s, color .15s, transform .1s;
+}
+.cmp-send .i { stroke-width: 2.1; }
+.cmp-send:hover { background: #fff; }
+.cmp-send:active { transform: scale(.95); }
+.cmp-send:disabled { background: var(--surface-3); color: var(--text-3); transform: none; }
+
+/* вложения */
+.cmp-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-height: 172px;
+  overflow-y: auto;
+  padding: 8px 8px 8px 6px;
+}
+.att {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 250px;
+  height: 52px;
+  padding: 0 14px 0 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+.att-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-2);
+}
+.att-text { min-width: 0; display: flex; flex-direction: column; }
+.att-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-meta { font-size: 11.5px; color: var(--text-3); }
+.att-img { width: 52px; padding: 0; overflow: visible; }
+.att-img img { width: 100%; height: 100%; object-fit: cover; border-radius: 11px; }
+.att-x {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #333;
+  border: 1px solid var(--border-2);
+  color: var(--text);
+  opacity: 0;
+  transition: opacity .12s, background-color .12s;
+}
+.att-x .i { width: 12px; height: 12px; stroke-width: 2.2; }
+.att:hover .att-x, .att-x:focus-visible { opacity: 1; }
+.att-x:hover { background: #444; }
+
+/* запись голоса и распознавание: компактно справа от текста, на уровне кнопок (по нижней строке) */
+.cmp-rec, .cmp-busy { flex: none; align-self: flex-end; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 2px; }
+.cmp-rec[hidden], .cmp-busy[hidden] { display: none; }
+.cmp-busy { color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.rec-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rec);
+  animation: rec-pulse 1.3s ease-in-out infinite;
+}
+.rec-dot.sm { display: inline-block; width: 6px; height: 6px; margin-right: 2px; vertical-align: 1px; }
+@keyframes rec-pulse { 50% { opacity: .35; } }
+.rec-wave { flex: none; width: 52px; height: 18px; }
+.rec-time { flex: none; font: 13px var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* строка состояния под панелью */
+.dock-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 7px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.dock-hint kbd { line-height: 14px; font-size: 10.5px; }
+.hint-i { width: 14px; height: 14px; }
+.hint-link {
+  font-size: 12px;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-underline-offset: 2px;
+}
+.hint-link:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* перетаскивание файлов */
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  display: grid;
+  place-items: center;
+  background: rgba(12, 12, 12, 0.74);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.drop.on { opacity: 1; }
+.drop-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 64px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 24px;
+  color: var(--text-2);
+  text-align: center;
+}
+.drop-box .i { width: 28px; height: 28px; margin-bottom: 8px; color: var(--text); }
+.drop-title { font-size: 17px; font-weight: 600; color: var(--text); }
+.drop-sub { font-size: 13px; }
+
+/* ───────── выбор модели ───────── */
+.pop-models { width: 330px; max-width: 330px; }
+.mp-empty { padding: 4px 10px 8px; font-size: 12.5px; line-height: 1.45; color: var(--text-3); }
+.mp-info { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 13.5px; }
+.mp-info > .i { color: var(--text-2); }
+
+/* ───────── окно «Локальные модели» ───────── */
+.md-note {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.md-note .i { margin-top: 1px; width: 16px; height: 16px; }
+.md-section + .md-section { margin-top: 20px; }
+.md-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.md-list { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.md-row { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 14px; }
+.md-row + .md-row { border-top: 1px solid var(--border); }
+.md-row.on { background: rgba(255, 255, 255, 0.025); }
+.md-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+}
+.md-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.md-name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.md-desc { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.md-meta { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-side { flex: none; display: flex; align-items: center; gap: 4px; }
+.md-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.md-state .i { width: 15px; height: 15px; }
+.md-state.muted { color: var(--text-3); }
+.md-progress { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.md-bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.md-bar i { display: block; height: 100%; background: var(--text); border-radius: 2px; transition: width .3s linear; }
+.md-ptext { flex: none; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.md-empty { padding: 18px 16px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--text-3); }
+.modal-models .modal-foot { justify-content: flex-start; }
+.md-foot-note { flex: 1; min-width: 0; font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

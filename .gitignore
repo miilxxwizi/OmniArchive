@@ -1,0 +1,22 @@
+# зависимости и сборка
+node_modules/
+.web/
+dist/
+.build/
+src-tauri/target/
+src-tauri/gen/
+
+# локальные настройки редакторов и инструментов
+.claude/settings.local.json
+.vscode/
+.idea/
+*.log
+
+# системные файлы (Windows, OneDrive, macOS)
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# резервные копии и личные файлы
+.backup/
+Новая папка/

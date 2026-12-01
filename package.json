@@ -1,0 +1,26 @@
+{
+  "name": "omniarchive",
+  "productName": "OmniArchive",
+  "version": "1.0.0",
+  "description": "OmniArchive — рабочее пространство с локальным ИИ",
+  "author": "miilxxwizi",
+  "license": "MIT",
+  "homepage": "https://github.com/miilxxwizi/OmniArchive#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miilxxwizi/OmniArchive.git"
+  },
+  "bugs": {
+    "url": "https://github.com/miilxxwizi/OmniArchive/issues"
+  },
+  "private": true,
+  "scripts": {
+    "start": "node scripts/tauri.js dev",
+    "dist": "node scripts/tauri.js build",
+    "stt": "node scripts/stt.js",
+    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4"
+  }
+}

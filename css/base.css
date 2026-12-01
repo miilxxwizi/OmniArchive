@@ -1,0 +1,168 @@
+/* OmniArchive — базовые токены темы и сброс стилей.
+ * Тёмная однотонная минималистичная тема в духе ИИ-приложений.
+ * Все цвета интерфейса берутся из переменных ниже — так разделы выглядят единообразно.
+ */
+:root {
+  color-scheme: dark;
+
+  /* поверхности — от самой тёмной к светлой */
+  --bg-side: #121212;            /* боковая панель */
+  --bg: #181818;                 /* основное полотно */
+  --surface: #1d1d1d;            /* карточки, панели */
+  --surface-2: #232323;          /* поле ввода, всплывающие окна */
+  --surface-3: #2b2b2b;          /* нажатие, выделение */
+  --hover: rgba(255, 255, 255, 0.055);
+  --press: rgba(255, 255, 255, 0.085);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-2: rgba(255, 255, 255, 0.14);
+
+  /* текст */
+  --text: #ececec;
+  --text-2: #a0a0a0;
+  --text-3: #6c6c6c;
+
+  /* акцент — белый: основная кнопка и активные элементы */
+  --accent: #efefef;
+  --accent-ink: #141414;
+  --rec: #e5534b;                /* индикатор записи */
+
+  /* графики в заметках — категориальная палитра для тёмного фона, порядок фиксирован (проверена на
+   * различимость при дальтонизме и контраст к #181818; цвет только у меток данных, подписи — текстом) */
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+  --chart-6: #0ca30c;
+  --chart-7: #9085e9;
+  --chart-8: #e66767;
+  --chart-grid: #262626;         /* линии сетки — на шаг светлее фона */
+  --chart-axis: #3a3a3a;         /* базовая линия */
+  --chart-on: #ffffff;           /* подпись внутри цветного блока */
+
+  /* термины в тексте заметок — пунктир снизу */
+  --term-line: rgba(236, 236, 236, 0.55);
+
+  /* участники командной работы — приглушённые цвета курсоров и отметок (единственные цветные
+   * элементы, кроме записи: так видно, кто где печатает) */
+  --peer-1: #8ab4f8;
+  --peer-2: #81c995;
+  --peer-3: #f6ae79;
+  --peer-4: #c58af9;
+  --peer-5: #f28b82;
+  --peer-6: #78d9ec;
+
+  --radius-s: 8px;
+  --radius: 12px;
+  --radius-l: 16px;
+  --radius-xl: 26px;
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Noto Sans", Roboto, Arial, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+
+  /* размеры каркаса */
+  --side-w: 248px;
+  --side-w-min: 60px;
+  --top-h: 52px;
+  --dock-h: 100px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; }
+input, textarea, select { font: inherit; color: inherit; }
+img, svg { display: block; }
+kbd { font: inherit; }
+[hidden] { display: none !important; }
+
+:focus { outline: none; }
+:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.45); outline-offset: 2px; }
+::selection { background: rgba(255, 255, 255, 0.22); }
+
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+
+/* ───────── иконки ───────── */
+.i { width: 18px; height: 18px; flex: none; }
+
+/* ───────── кнопки ───────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color .15s, color .15s, border-color .15s, opacity .15s;
+}
+.btn .i { width: 16px; height: 16px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { background: #fff; }
+.btn-ghost { border: 1px solid var(--border-2); color: var(--text); }
+.btn-ghost:hover { background: var(--hover); }
+.btn-quiet { color: var(--text-2); }
+.btn-quiet:hover { background: var(--hover); color: var(--text); }
+.btn-sm { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-s);
+  color: var(--text-2);
+  transition: background-color .15s, color .15s;
+}
+.icon-btn:hover { background: var(--hover); color: var(--text); }
+.icon-btn:disabled { opacity: 0.35; pointer-events: none; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.pill.solid { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-top-color: var(--text);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}

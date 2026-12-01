@@ -1,0 +1,37 @@
+name: Предложение
+description: Идея новой возможности или улучшения
+labels: [предложение]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу это решает
+      placeholder: Хочу диктовать задачи сразу с проектом, а сейчас проект приходится выбирать вручную.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Как это могло бы работать
+      placeholder: «Добавь задачу в проект Сайт: …» — задача сразу в нужном проекте.
+    validations:
+      required: true
+  - type: dropdown
+    id: section
+    attributes:
+      label: Раздел
+      options:
+        - ИИ-панель и голосовой ввод
+        - Проводник
+        - Заметки
+        - Чаты с ИИ
+        - Архив
+        - Планы и задачи
+        - Статистика
+        - Установка и обновление
+        - другое
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Что уже пробовали
+      description: Обходные пути или похожие программы, где это сделано хорошо.

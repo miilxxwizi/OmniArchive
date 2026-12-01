@@ -1,0 +1,45 @@
+[package]
+name = "omniarchive"
+version = "1.0.0"
+description = "OmniArchive — рабочее пространство с локальным ИИ"
+authors = ["miilxxwizi"]
+license = "MIT"
+repository = "https://github.com/miilxxwizi/OmniArchive"
+homepage = "https://github.com/miilxxwizi/OmniArchive"
+edition = "2021"
+
+[lib]
+name = "omniarchive_lib"
+# только для настольного приложения: staticlib/cdylib нужны мобильным сборкам и лишь замедляли бы
+# сборку — а встроенное распознавание речи (≈ 520 МБ) попадает только в исполняемый файл (main.rs)
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# распознавание речи (stt_engine.rs): библиотека transcribe.cpp загружается из папки распаковки
+libloading = "0.8"
+
+# Загрузка моделей, движка и страниц архива. На Windows TLS — системный (schannel); на Linux —
+# rustls с системными сертификатами, чтобы пакеты не зависели от версии OpenSSL в дистрибутиве.
+[target.'cfg(windows)'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "native-tls", "system-proxy"] }
+# громкость на время голосового ввода (audio.rs): Core Audio; крейт уже есть в сборке через Tauri
+windows = { version = "0.62", features = ["Win32_Graphics_Imaging", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
+
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "system-proxy"] }
+
+# компактный .exe
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
