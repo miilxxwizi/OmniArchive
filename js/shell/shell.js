@@ -14,6 +14,8 @@ import { SECTIONS } from './sections.js';
 import { initUI, toast, hasOverlay } from './ui.js';
 import { createModels } from './models.js';
 import { openModelsDialog } from './models-ui.js';
+import { openWhatsNew, noteVersion } from './whatsnew.js';
+import { VERSION } from './changelog.js';
 import { createComposer } from './composer.js';
 
 const HOME = { id: 'home', n: 0, title: 'Главная', icon: 'home' };
@@ -75,6 +77,9 @@ export function createShell({ modules = {} } = {}) {
       ${SECTIONS.map(navItem).join('')}
     </nav>
     <div class="side-bottom">
+      <button type="button" class="nav-item" data-act="whatsnew" data-tip="Что нового · версия ${VERSION}" data-tip-side="right" data-tip-collapsed>
+        ${icon('spark')}<span class="nav-label">Что нового</span><span class="nav-meta">${VERSION}</span>
+      </button>
       <button type="button" class="nav-item" data-act="models" data-tip="Локальные модели" data-tip-side="right" data-tip-collapsed>
         ${icon('cpu')}<span class="nav-label">Локальные модели</span><span class="nav-meta"></span>
       </button>
@@ -105,9 +110,10 @@ export function createShell({ modules = {} } = {}) {
     if (a.dataset.act === 'toggle') setCollapsed(!collapsed);
     else if (a.dataset.act === 'brand') { if (collapsed) setCollapsed(false); else navigate('home'); }
     else if (a.dataset.act === 'models') openModelsDialog(models);
+    else if (a.dataset.act === 'whatsnew') openWhatsNew();
   });
 
-  const modelsMeta = side.querySelector('.nav-meta');
+  const modelsMeta = side.querySelector('[data-act="models"] .nav-meta');
   const modelsBtn = side.querySelector('[data-act="models"]');
   function updateModelsMeta() {
     const m = models.selected;
@@ -484,6 +490,7 @@ export function createShell({ modules = {} } = {}) {
   models.load();
   render();
   mark('omni:shell');
+  noteVersion();
   requestAnimationFrame(() => requestAnimationFrame(() => app.classList.remove('no-anim')));
 
   return { navigate, models, bus };
