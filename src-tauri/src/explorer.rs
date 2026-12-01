@@ -1106,7 +1106,7 @@ mod tests {
             assert_eq!(r.name, "новое имя.txt");
             assert!(paths.files.join("новое имя.txt").is_file());
 
-            let failed = trash_in(&paths, idx, &[b.id.clone()]);
+            let failed = trash_in(&paths, idx, std::slice::from_ref(&b.id));
             assert!(failed.is_empty());
             assert!(!paths.files.join("b.txt").exists());
             assert_eq!(idx.files.len(), 1);
@@ -1115,7 +1115,7 @@ mod tests {
             // пока файл в корзине, имя заняли — вернётся как «b (2).txt»
             fs::write(paths.files.join("b.txt"), b"new").unwrap();
             sync(&paths.files, idx);
-            let back = restore_in(&paths, idx, &[b.id.clone()]);
+            let back = restore_in(&paths, idx, std::slice::from_ref(&b.id));
             assert_eq!(back.len(), 1);
             assert_eq!(back[0].name, "b (2).txt");
             assert_eq!(fs::read(paths.files.join("b (2).txt")).unwrap(), b"b");

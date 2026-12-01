@@ -485,7 +485,7 @@ mod tests {
 
     /// Вероятности речи: n кадров со значением p.
     fn run(parts: &[(usize, f32)]) -> Vec<f32> {
-        parts.iter().flat_map(|&(n, p)| std::iter::repeat(p).take(n)).collect()
+        parts.iter().flat_map(|&(n, p)| std::iter::repeat_n(p, n)).collect()
     }
 
     #[test]
