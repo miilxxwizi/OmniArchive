@@ -129,7 +129,7 @@ npm start          # программа в режиме разработки
 | `npm start` | программа в режиме разработки |
 | `npm test` | автотесты JS-части (`node --test`, без зависимостей) |
 | `cargo test --lib` (в `src-tauri`) | тесты Rust-части |
-| `npm run dist` | установщики в `dist/`: на Windows — Setup и portable `.exe`, на Linux — `.deb`, `.rpm`, AppImage |
+| `npm run dist` | установщики в `dist/`: на Windows — Setup и portable `.exe` (и `OmniArchive.exe` в корне проекта — сразу запустить), на Linux — `.deb`, `.rpm`, AppImage |
 | `npm run stt` | только подготовить файлы распознавания речи |
 
 ### Устройство проекта

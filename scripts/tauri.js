@@ -62,8 +62,8 @@ function collect() {
   const v = version.replace(/\./g, '\\.');
   const find = (dir, re) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => re.test(f)).map((f) => path.join(dir, f)) : []);
   const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  const copy = (from, name = path.basename(from)) => {
-    const to = path.join(out, name);
+  const copy = (from, name = path.basename(from), dir = out) => {
+    const to = path.join(dir, name);
     // dist/ может быть в OneDrive: прошлую копию файла он (или антивирус) иногда держит занятой
     for (let i = 0; ; i++) {
       try {
@@ -84,6 +84,9 @@ function collect() {
     if (!setup) throw new Error(`нет установщика версии ${version} в ${path.join(bundle, 'nsis')}`);
     copy(setup, `OmniArchive-Setup-${version}.exe`);
     copy(path.join(release, 'omniarchive.exe'), `OmniArchive-${version}-portable.exe`);
+    // для себя — программа в корне проекта, без номера версии: её можно сразу открыть
+    // (номер версии — в окне «Что нового»; в CI не нужна — там выкладываются файлы из dist/)
+    if (!process.env.CI) copy(path.join(release, 'omniarchive.exe'), 'OmniArchive.exe', root);
   } else {
     for (const f of find(path.join(bundle, 'deb'), new RegExp(`_${v}_.*\\.deb$`))) copy(f);
     for (const f of find(path.join(bundle, 'rpm'), new RegExp(`-${v}-.*\\.rpm$`))) copy(f);
@@ -93,7 +96,7 @@ function collect() {
     console.error('Сборка прошла, но готовых файлов не нашлось в ' + bundle);
     process.exit(1);
   }
-  console.log(`\nГотово:\n${done.map((n) => `  dist/${n}`).join('\n')}`);
+  console.log(`\nГотово:\n${done.map((n) => (n === 'OmniArchive.exe' ? `  ${n} — в корне проекта, можно запускать` : `  dist/${n}`)).join('\n')}`);
 }
 
 main().catch((e) => {
