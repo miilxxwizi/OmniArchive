@@ -1,10 +1,39 @@
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn main() {
+    web_part();
     stt_assets();
     tauri_build::build()
+}
+
+/// Веб-часть, которую встраивает Tauri (`frontendDist` = `../.web`). Обычно её кладёт
+/// `scripts/tauri.js` (npm start / npm run dist); при сборке одним cargo в чистой копии репозитория
+/// (`cargo test`, clippy, CI) папки ещё нет — тогда копируем сами, иначе `generate_context!` не соберётся.
+fn web_part() {
+    let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into())).join("..");
+    let web = root.join(".web");
+    if web.join("index.html").is_file() {
+        return;
+    }
+    for item in ["index.html", "css", "js", "data.json"] {
+        copy_all(&root.join(item), &web.join(item));
+    }
+}
+
+fn copy_all(from: &Path, to: &Path) {
+    if from.is_dir() {
+        let _ = fs::create_dir_all(to);
+        for entry in fs::read_dir(from).into_iter().flatten().flatten() {
+            copy_all(&entry.path(), &to.join(entry.file_name()));
+        }
+    } else if from.is_file() {
+        if let Some(dir) = to.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let _ = fs::copy(from, to);
+    }
 }
 
 /// Встроенное распознавание речи: файлы whisper.cpp и модели Whisper из папки, которую готовит

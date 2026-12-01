@@ -5,7 +5,6 @@ description = "OmniArchive — рабочее пространство с лок
 authors = ["miilxxwizi"]
 license = "MIT"
 repository = "https://github.com/miilxxwizi/OmniArchive"
-homepage = "https://github.com/miilxxwizi/OmniArchive"
 edition = "2021"
 
 [lib]
