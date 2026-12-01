@@ -1,21 +1,19 @@
 /* OmniArchive · Планы и задачи — хранилище: задачи, доска (колонки и проекты) и настройки.
  *
- * В приложении данные ведёт нативная часть (src-tauri/src/planner.rs) в папке данных этого
- * пользователя; в браузерном превью — IndexedDB браузера. Документы раздела: доска ('board' —
- * колонки и проекты) и настройки ('settings').
+ * Данные ведёт нативная часть (src-tauri/src/planner.rs) в папке данных этого пользователя.
+ * Документы раздела: доска ('board' — колонки и проекты) и настройки ('settings').
  * Задачи записываются с задержкой (после паузы в правках) и при уходе со страницы; поля,
  * начинающиеся с «_», — служебное состояние интерфейса и не сохраняются.
  */
 import { createBus } from '../../core/util.js';
 
 const WRITE_DELAY = 350;
-const PROFILE = (new URLSearchParams(location.search).get('profile') || '').replace(/[^\w-]/g, '').slice(0, 24);
 
 /** Копия без служебных полей «_…» — для записи. */
 const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (k && k[0] === '_' ? undefined : x)));
 
 export function createStore(desktop, { onError = () => {} } = {}) {
-  const backend = desktop ? nativeBackend(desktop) : browserBackend(PROFILE);
+  const backend = nativeBackend(desktop);
   const bus = createBus();
   const tasks = new Map();
   let board = { columns: [], projects: [] };
@@ -43,7 +41,6 @@ export function createStore(desktop, { onError = () => {} } = {}) {
   const changed = (why, ids = []) => bus.emit('change', { why, ids });
 
   const store = {
-    native: !!desktop,
     get dir() { return dir; },
     get loaded() { return loaded; },
     /** Подписка на изменения: fn({ why, ids }). */
@@ -140,65 +137,5 @@ function nativeBackend(desktop) {
     remove: (ids) => call('planner_remove', { ids }),
     restore: (ids) => call('planner_restore', { ids }),
     doc: (key, value) => call('planner_doc_put', { key, value }),
-  };
-}
-
-// ───────── превью в браузере: IndexedDB ─────────
-function browserBackend(profile) {
-  let dbp = null;
-  const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-    const r = indexedDB.open(profile ? `omni-planner-${profile}` : 'omni-planner', 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('tasks', { keyPath: 'id' });
-      d.createObjectStore('trash', { keyPath: 'id' });
-      d.createObjectStore('docs', { keyPath: 'key' });
-    };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-  async function run(name, mode, fn) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction(name, mode);
-      const req = fn(t.objectStore(name));
-      t.oncomplete = () => resolve(req ? req.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('операция с хранилищем браузера прервана'));
-    });
-  }
-
-  return {
-    async load() {
-      await run('trash', 'readwrite', (s) => s.clear());   // корзина живёт до перезапуска, как в приложении
-      const tasks = await run('tasks', 'readonly', (s) => s.getAll());
-      const list = await run('docs', 'readonly', (s) => s.getAll());
-      const docs = {};
-      for (const d of list) docs[d.key] = d.value;
-      return { dir: '', tasks, docs };
-    },
-    put: (id, task) => run('tasks', 'readwrite', (s) => s.put(task)),
-    async remove(ids) {
-      for (const id of ids) {
-        const t = await run('tasks', 'readonly', (s) => s.get(id));
-        if (!t) continue;
-        await run('trash', 'readwrite', (s) => s.put(t));
-        await run('tasks', 'readwrite', (s) => s.delete(id));
-      }
-    },
-    async restore(ids) {
-      const back = [];
-      for (const id of ids) {
-        const t = await run('trash', 'readonly', (s) => s.get(id));
-        if (!t) continue;
-        await run('tasks', 'readwrite', (s) => s.put(t));
-        await run('trash', 'readwrite', (s) => s.delete(id));
-        back.push(t);
-      }
-      return back;
-    },
-    doc: (key, value) => (value == null
-      ? run('docs', 'readwrite', (s) => s.delete(key))
-      : run('docs', 'readwrite', (s) => s.put({ key, value: clean(value) }))),
   };
 }

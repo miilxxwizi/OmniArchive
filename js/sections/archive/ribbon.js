@@ -216,7 +216,7 @@ export function createRibbon(root, { onSelect = () => {}, onAdd = () => {}, onMe
     if (motion.raf) return;
     motion.last = performance.now();
     motion.raf = requestAnimationFrame(tick);
-    // в скрытой панели браузера кадры не идут — доводим ленту таймером
+    // в свёрнутом окне кадры не идут — доводим ленту таймером
     clearTimeout(run.t);
     run.t = setTimeout(() => {
       if (motion.mode === 'snap' && motion.raf) {

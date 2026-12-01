@@ -108,10 +108,10 @@ export function createDetails(host, deps) {
       </div>
       <div class="ex-d-actions">
         <button type="button" class="btn btn-primary btn-sm" data-cmd="view" data-tip="Прямо в OmniArchive" data-kbd="Enter">${icon('eye')}Открыть</button>
-        <button type="button" class="icon-btn" data-cmd="open" data-tip="${store.native ? 'Открыть в программе' : 'Открыть во вкладке'}" data-kbd="${store.native ? 'Shift+Enter' : ''}" aria-label="Открыть в программе">${icon('external')}</button>
+        <button type="button" class="icon-btn" data-cmd="open" data-tip="Открыть в программе" data-kbd="Shift+Enter" aria-label="Открыть в программе">${icon('external')}</button>
         <button type="button" class="icon-btn${e.favorite ? ' on' : ''}" data-cmd="fav" aria-pressed="${e.favorite}"
           data-tip="${e.favorite ? 'Убрать из избранного' : 'В избранное'}" aria-label="${e.favorite ? 'Убрать из избранного' : 'В избранное'}">${icon(e.favorite ? 'starFill' : 'star')}</button>
-        ${store.native ? `<button type="button" class="icon-btn" data-cmd="reveal" data-tip="Показать в папке" aria-label="Показать в папке">${icon('folder')}</button>` : ''}
+        <button type="button" class="icon-btn" data-cmd="reveal" data-tip="Показать в папке" aria-label="Показать в папке">${icon('folder')}</button>
         <button type="button" class="icon-btn" data-cmd="more" data-tip="Ещё" aria-label="Ещё" aria-haspopup="menu">${icon('more')}</button>
       </div>
       <section class="ex-brief" data-state="loading">${BRIEF_HEAD}<div class="ex-brief-wait"><span class="spinner"></span>Разбираем содержимое…</div></section>
@@ -125,7 +125,7 @@ export function createDetails(host, deps) {
           <dt>Изменён</dt><dd>${fullDate(e.modified)}</dd>
           <dt>Открывали</dt><dd>${e.opened ? fullDate(e.opened) : 'ещё не открывали'}</dd>
           <dt>Как добавлен</dt><dd>${esc(SOURCES[e.source] || '—')}</dd>
-          ${store.native && store.dir ? `<dt>Где лежит</dt><dd class="ex-path" title="${esc(store.dir)}">${esc(store.dir)}</dd>` : ''}
+          ${store.dir ? `<dt>Где лежит</dt><dd class="ex-path" title="${esc(store.dir)}">${esc(store.dir)}</dd>` : ''}
         </dl>
       </section>
     </div>`;
@@ -158,7 +158,7 @@ export function createDetails(host, deps) {
       </div>
       <div class="ex-d-actions">
         <button type="button" class="btn btn-primary btn-sm" data-cmd="view" data-tip="По очереди, стрелками ← →">${icon('eye')}Открыть</button>
-        <button type="button" class="icon-btn" data-cmd="open" data-tip="${store.native ? 'Открыть в программе' : 'Открыть во вкладках'}" aria-label="Открыть в программе">${icon('external')}</button>
+        <button type="button" class="icon-btn" data-cmd="open" data-tip="Открыть в программе" aria-label="Открыть в программе">${icon('external')}</button>
         <button type="button" class="icon-btn${allFav ? ' on' : ''}" data-cmd="fav" data-tip="${allFav ? 'Убрать из избранного' : 'В избранное'}" aria-label="В избранное">${icon(allFav ? 'starFill' : 'star')}</button>
         <button type="button" class="icon-btn" data-cmd="remove" data-tip="Удалить" data-kbd="Delete" aria-label="Удалить">${icon('trash')}</button>
         <button type="button" class="icon-btn" data-cmd="more" data-tip="Ещё" aria-label="Ещё" aria-haspopup="menu">${icon('more')}</button>

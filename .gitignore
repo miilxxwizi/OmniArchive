@@ -8,6 +8,8 @@ src-tauri/gen/
 
 # локальные настройки редакторов и инструментов
 .claude/settings.local.json
+# своя копия для проверок: npm start -- --config dev.json
+/dev.json
 .vscode/
 .idea/
 *.log

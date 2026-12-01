@@ -188,11 +188,7 @@ export function createView(root, ctx, svc) {
     const m = ctx.models;
     const llms = m.installed.filter((x) => x.kind === 'llm' && !x.missing);
     let title, text, btns;
-    if (!m.canManage && !m.demo) {
-      title = 'Это превью интерфейса в браузере';
-      text = 'Локальные модели работают в настольном приложении. Чтобы посмотреть, как отвечает чат, откройте превью с демо-моделью.';
-      btns = `<a class="btn btn-primary" href="?demo${esc(location.hash || '#/chats')}">${icon('spark')}Открыть с демо-моделью</a>`;
-    } else if (!llms.length) {
+    if (!llms.length) {
       title = 'Скачайте модель';
       text = 'Модель — это «мозг» чата, она работает прямо на этом компьютере. Для начала подойдёт Qwen3.5 4B: быстрая и хорошо понимает русский.';
       btns = `<button type="button" class="btn btn-primary" data-act="models">${icon('download')}Выбрать модель</button>`;
@@ -299,8 +295,6 @@ export function createView(root, ctx, svc) {
       foot = `<span class="ch-pl-state">${icon('check')}${p.kind === 'model' ? 'Скачана' : 'Установлен'}</span>` +
         (p.mode ? `<button type="button" class="btn btn-ghost btn-sm" data-act="pl-use" data-id="${p.id}">${icon('newChat')}Новый чат</button>` : '') +
         `<button type="button" class="icon-btn" data-act="pl-remove" data-id="${p.id}" data-tip="${p.kind === 'model' ? 'Удалить модель с диска' : 'Удалить плагин'}" aria-label="Удалить">${icon('trash')}</button>`;
-    } else if (!plugins.canInstall(p)) {
-      foot = `<button type="button" class="btn btn-ghost btn-sm" disabled>${icon('download')}Загрузить</button><span class="ch-pl-hint">в настольном приложении</span>`;
     } else {
       foot = `<button type="button" class="btn btn-primary btn-sm" data-act="pl-install" data-id="${p.id}">${icon('download')}${p.kind === 'model' ? `Загрузить · ${formatBytes(p.size)}` : 'Загрузить в проект'}</button>`;
     }

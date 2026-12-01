@@ -93,10 +93,11 @@ async function pixels(env, { width, height, rgba }) {
   return picture(env, env.url(blob));
 }
 
-/** В приложении: картинку переводит в PNG сама Windows (WIC) — TIFF, HEIC, RAW, JPEG XR… */
+/** Картинку переводит в PNG сама Windows (WIC) — TIFF, HEIC, RAW, JPEG XR…; на Linux такой команды
+ *  нет (null) — тогда в дело идут свои разборщики. */
 async function nativePng(env) {
   const desk = env.ctx && env.ctx.desktop;
-  if (!env.native || !env.entry || !desk) return null;
+  if (!env.entry || !desk) return null;
   try {
     const r = await desk.invoke('explorer_image', { id: env.entry.id, max: 6000 });
     const buf = r instanceof ArrayBuffer ? r : new Uint8Array(r).buffer;
@@ -131,9 +132,9 @@ async function viewRaw(src, env) {
 async function viewHeic(src, env) {
   const url = await nativePng(env);
   if (url) { await picture(env, url); return; }
-  throw new Error(env.native
+  throw new Error(/windows/i.test(navigator.userAgent)
     ? 'Windows не смогла открыть HEIC — установите «Расширения для изображений HEIF» из Microsoft Store'
-    : 'фото HEIC показывается в настольном приложении');
+    : 'фото HEIC здесь не показывается — откройте его в программе для фотографий');
 }
 
 // ───────── видео и звук ─────────

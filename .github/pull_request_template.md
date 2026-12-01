@@ -6,7 +6,7 @@
 
 - [ ] `npm test`
 - [ ] `cargo clippy --lib --all-targets -- -D warnings` и `cargo test --lib` в `src-tauri`
-- [ ] вручную в программе (`npm start`) или в превью (`?demo`)
+- [ ] вручную в программе (`npm start -- --config dev.json` — копия со своими данными)
 
 ## Чек-лист
 

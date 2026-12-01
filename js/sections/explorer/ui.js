@@ -175,8 +175,7 @@ export function createView(root, ctx, svc) {
 
     const total = files.reduce((a, f) => a + f.size, 0);
     $('.ex-storage').innerHTML = `<div class="ex-storage-row">${icon('hdd')}<span><b>${formatBytes(total)}</b> · ${filesWord(files.length)}</span></div>` +
-      (store.native ? '<button type="button" class="ex-link" data-act="folder">Открыть папку хранилища</button>'
-        : '<span class="ex-storage-note">Превью в браузере: файлы хранятся в нём самом</span>');
+      '<button type="button" class="ex-link" data-act="folder">Открыть папку хранилища</button>';
 
     const recent = S.place === 'recent';
     const sort = SORTS.find((s) => s.key === S.sort.key);
@@ -268,8 +267,7 @@ export function createView(root, ctx, svc) {
     return `<div class="ex-hero">
       <div class="ex-hero-art">${icon('upload')}</div>
       <h2 class="ex-hero-title">Перетащите файлы сюда</h2>
-      <p class="ex-hero-text">Они сохранятся на этом компьютере и сами разложатся по разделам: изображения, документы, код, программы и другие.` +
-      `${store.native ? '' : ' В превью браузера файлы хранятся в самом браузере.'}</p>
+      <p class="ex-hero-text">Они сохранятся на этом компьютере и сами разложатся по разделам: изображения, документы, код, программы и другие.</p>
       <div class="ex-hero-actions"><button type="button" class="btn btn-primary" data-act="add">${icon('upload')}Выбрать файлы</button></div>
       ${says()}
     </div>`;
@@ -458,9 +456,9 @@ export function createView(root, ctx, svc) {
     const allFav = list.every((e) => e.favorite);
     const items = [
       { icon: 'eye', label: 'Открыть', sub: one ? 'Прямо в OmniArchive · Enter' : `${list.length} ${plural(list.length, 'файл', 'файла', 'файлов')} в OmniArchive`, onSelect: () => viewer(list[0].id, ids) },
-      { icon: 'external', label: store.native ? 'Открыть в программе' : 'Открыть во вкладке', sub: store.native ? 'Программой Windows по умолчанию' : '', onSelect: () => svc.open(ids) },
+      { icon: 'external', label: 'Открыть в программе', sub: 'Программой по умолчанию · Shift+Enter', onSelect: () => svc.open(ids) },
       one && { icon: 'spark', label: 'Кратко о файле', sub: 'Что внутри — без открытия', onSelect: () => api.reveal({ select: [one.id], brief: true }) },
-      store.native && one && { icon: 'folder', label: 'Показать в папке', onSelect: () => svc.reveal(one.id) },
+      one && { icon: 'folder', label: 'Показать в папке', onSelect: () => svc.reveal(one.id) },
       { icon: 'paperclip', label: 'Прикрепить к ИИ-панели', onSelect: () => svc.attach(ids) },
       '-',
       { icon: allFav ? 'star' : 'starFill', label: allFav ? 'Убрать из избранного' : 'В избранное', sub: 'Ctrl+D', onSelect: () => svc.favorite(ids, !allFav) },
@@ -482,8 +480,8 @@ export function createView(root, ctx, svc) {
       { icon: 'panelRight', label: 'Панель сведений', checked: S.narrow ? S.overlay : S.details, onSelect: toggleDetails },
       S.items.length && '-',
       S.items.length && { icon: 'check', label: 'Выделить все', sub: 'Ctrl+A', onSelect: () => setSel(S.items.map((e) => e.id)) },
-      store.native && '-',
-      store.native && { icon: 'folder', label: 'Открыть папку хранилища', onSelect: () => svc.reveal(null) },
+      '-',
+      { icon: 'folder', label: 'Открыть папку хранилища', onSelect: () => svc.reveal(null) },
     ].filter(Boolean), { placement: 'bottom', align: 'start', onClose: () => anchor.remove() });
   }
 
