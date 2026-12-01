@@ -575,6 +575,21 @@ mod tests {
         engine.prepare(Kind::Ru).unwrap_or_else(|e| panic!("{e}"));
         println!("запуск движка: {} мс", t.elapsed().as_millis());
 
+        // где поиск речи (VAD) нашёл фразы и что модель слышит во всей записи без него: так видно,
+        // не теряются ли слова до распознавания
+        let mut vad = engine.vad().unwrap();
+        let mut probs = vad.feed(&pcm).unwrap();
+        probs.extend(vad.flush().unwrap());
+        let mut seg = Segmenter::default();
+        seg.push(&probs);
+        seg.finish();
+        let secs = |x: usize| x as f64 / RATE as f64;
+        let spans: Vec<String> = seg.phrases().iter().map(|&(s, e)| format!("{:.2}–{:.2}", secs(s), secs(e))).collect();
+        println!("речь по VAD: {} из {:.1} с", spans.join(", "), secs(pcm.len()));
+        let peaks: Vec<String> = probs.chunks(15).map(|c| format!("{:.2}", c.iter().fold(0f32, |m, &p| m.max(p)))).collect();
+        println!("VAD, наибольшая вероятность речи по 0,48 с: {}", peaks.join(" "));
+        println!("без VAD: {}", Decoder::new(engine, Lang::Ru).finish(&pcm, &[]).unwrap());
+
         let pass = |name: &str| {
             let t = Instant::now();
             let text = transcribe_all(engine, &pcm, Lang::Ru).unwrap();
