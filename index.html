@@ -11,8 +11,9 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <!-- Каркас заполняет js/shell/shell.js; разделы подключаются в js/app.js -->
-  <div class="app" id="app">
+  <!-- Каркас заполняет js/shell/shell.js; разделы подключаются в js/app.js. Окно скрыто, пока не
+       найдена настольная часть (Tauri): в обычном браузере OmniArchive не показывается вовсе. -->
+  <div class="app" id="app" hidden>
     <aside class="sidebar" id="sidebar"></aside>
     <main class="main">
       <header class="topbar" id="topbar"></header>
