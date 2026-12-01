@@ -1,17 +1,15 @@
 /* OmniArchive · Чаты с ИИ — хранилище диалогов и документов раздела.
  *
- * В приложении данные ведёт нативная часть (src-tauri/src/chats.rs) в папке данных этого
- * пользователя; в браузерном превью — IndexedDB браузера. Документы раздела — история запросов
- * ИИ-панели ('history') и установленные плагины ('plugins'). Диалоги записываются с задержкой
+ * Данные ведёт нативная часть (src-tauri/src/chats.rs) в папке данных этого пользователя.
+ * Документы раздела — история запросов ИИ-панели ('history') и установленные плагины ('plugins'). Диалоги записываются с задержкой
  * (после паузы) и при уходе со страницы; временные чаты не записываются вовсе.
  */
 import { createBus } from '../../core/util.js';
 
-const PROFILE = (new URLSearchParams(location.search).get('profile') || '').replace(/[^\w-]/g, '').slice(0, 24);
 const WRITE_DELAY = 500;
 
 export function createStore(desktop, { onError = () => {} } = {}) {
-  const backend = desktop ? nativeBackend(desktop) : browserBackend(PROFILE);
+  const backend = nativeBackend(desktop);
   const bus = createBus();
   const chats = new Map();
   const docs = new Map();
@@ -41,7 +39,6 @@ export function createStore(desktop, { onError = () => {} } = {}) {
   }
 
   const store = {
-    native: !!desktop,
     get loaded() { return loaded; },
     on: (fn) => bus.on('change', fn),
 
@@ -107,7 +104,7 @@ export function createStore(desktop, { onError = () => {} } = {}) {
     /** Адрес для запуска приложения (HTML) в <iframe> песочницы. → { url, revoke } */
     appUrl: (htmlText) => backend.appUrl(htmlText),
 
-    /** Открыть ссылку из ответа в браузере. */
+    /** Открыть ссылку из ответа в браузере по умолчанию. */
     openUrl: (url) => backend.openUrl(url),
   };
 
@@ -132,72 +129,5 @@ function nativeBackend(desktop) {
     },
     // ссылки открывает общая команда нативной части (notes.rs): только http, https и mailto
     openUrl: (url) => call('notes_open_url', { url }),
-  };
-}
-
-// ───────── превью в браузере: IndexedDB ─────────
-function browserBackend(profile) {
-  let dbp = null;
-  const db = () => dbp || (dbp = new Promise((resolve, reject) => {
-    const r = indexedDB.open('omni-chats' + (profile ? '-' + profile : ''), 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      d.createObjectStore('chats', { keyPath: 'id' });
-      d.createObjectStore('trash', { keyPath: 'id' });
-      d.createObjectStore('docs', { keyPath: 'key' });
-    };
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  }));
-  async function run(name, mode, fn) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction(name, mode);
-      const req = fn(t.objectStore(name));
-      t.oncomplete = () => resolve(req ? req.result : undefined);
-      t.onerror = () => reject(t.error);
-      t.onabort = () => reject(t.error || new Error('операция с хранилищем браузера прервана'));
-    });
-  }
-  // структурированное клонирование IndexedDB копирует объект — правки после записи не влияют
-  const plain = (v) => JSON.parse(JSON.stringify(v));
-
-  return {
-    async load() {
-      await run('trash', 'readwrite', (s) => s.clear());
-      const chats = await run('chats', 'readonly', (s) => s.getAll());
-      const list = await run('docs', 'readonly', (s) => s.getAll());
-      const docs = {};
-      for (const d of list) docs[d.key] = d.value;
-      return { chats, docs };
-    },
-    put: (id, chat) => run('chats', 'readwrite', (s) => s.put(plain(chat))),
-    async remove(ids) {
-      for (const id of ids) {
-        const c = await run('chats', 'readonly', (s) => s.get(id));
-        if (!c) continue;
-        await run('trash', 'readwrite', (s) => s.put(c));
-        await run('chats', 'readwrite', (s) => s.delete(id));
-      }
-    },
-    async restore(ids) {
-      const back = [];
-      for (const id of ids) {
-        const c = await run('trash', 'readonly', (s) => s.get(id));
-        if (!c) continue;
-        await run('chats', 'readwrite', (s) => s.put(c));
-        await run('trash', 'readwrite', (s) => s.delete(id));
-        back.push(c);
-      }
-      return back;
-    },
-    doc: (key, value) => (value == null
-      ? run('docs', 'readwrite', (s) => s.delete(key))
-      : run('docs', 'readwrite', (s) => s.put({ key, value: plain(value) }))),
-    async appUrl(htmlText) {
-      const url = URL.createObjectURL(new Blob([htmlText], { type: 'text/html' }));
-      return { url, revoke: () => URL.revokeObjectURL(url) };
-    },
-    async openUrl(url) { window.open(url, '_blank', 'noopener'); },
   };
 }

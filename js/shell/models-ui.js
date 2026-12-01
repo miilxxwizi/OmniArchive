@@ -29,7 +29,7 @@ export function openModelPicker(anchor, models, { onManage } = {}) {
       `<span class="menu-text"><span class="menu-label">Без модели</span><span class="menu-sub">ИИ-функции отключены</span></span>${!sel ? check : ''}</button>` +
       '<div class="menu-sep"></div>' +
       `<div class="mp-info">${icon('mic')}<span class="menu-text"><span class="menu-label">Голосовой ввод · ${esc(models.sttModelName)}</span>` +
-      `<span class="menu-sub">${stt.ready ? `Встроена, работает без интернета · ${esc(models.sttLangs[models.sttLang])}` : models.canManage ? 'Не встроена в эту сборку' : 'Работает в настольном приложении'}</span></span></div>` +
+      `<span class="menu-sub">${stt.ready ? `Встроена, работает без интернета · ${esc(models.sttLangs[models.sttLang])}` : 'Не встроена в эту сборку'}</span></span></div>` +
       '<div class="menu-sep"></div>' +
       `<button type="button" class="menu-item" role="menuitem" data-manage>${icon('cpu')}<span class="menu-text"><span class="menu-label">Управление моделями…</span></span></button>`;
     if (pop) pop.position();
@@ -66,7 +66,7 @@ export function openModelsDialog(models) {
   const body = html('<div class="md"></div>');
   const foot = html(
     '<div>' +
-    `<button type="button" class="btn btn-ghost" data-act="import"${models.canManage ? '' : ' disabled'}>${icon('upload')}Добавить свою модель…</button>` +
+    `<button type="button" class="btn btn-ghost" data-act="import">${icon('upload')}Добавить свою модель…</button>` +
     '<span class="md-foot-note">Файл .gguf с диска — он останется на своём месте</span>' +
     '<button type="button" class="btn btn-primary" data-act="close">Готово</button>' +
     '</div>');
@@ -76,7 +76,7 @@ export function openModelsDialog(models) {
     : formatBytes(p.received));
   const progressPct = (p) => (p.total ? Math.min(100, (p.received / p.total) * 100) : 0);
 
-  const VARIANT = { cpu: 'для процессора', vulkan: 'с ускорением на видеокарте (Vulkan)', demo: 'демо-режим превью' };
+  const VARIANT = { cpu: 'для процессора', vulkan: 'с ускорением на видеокарте (Vulkan)' };
   const engineText = (e) => (e.stage === 'extract' ? 'Распаковываем…'
     : e.total ? progressText(e) : e.received ? formatBytes(e.received) : 'Ищем свежую сборку на GitHub…');
 
@@ -94,10 +94,7 @@ export function openModelsDialog(models) {
     // видеокарту находит встроенное распознавание речи (stt.rs) — с ней модели отвечают в разы быстрее
     const gpuName = models.stt.device || '';
     let main, side, progress = '', extra = '';
-    if (models.demo) {
-      main = `<span class="md-name">Демо-движок</span><span class="md-desc">Превью в браузере: ответы заготовлены заранее, настоящие модели работают в настольном приложении.</span>`;
-      side = `<span class="md-state">${icon('check')}Включён</span>`;
-    } else if (e) {
+    if (e) {
       main = `<span class="md-name">Устанавливаем llama.cpp</span><span class="md-desc">Сборка ${esc(VARIANT[e.variant] || e.variant)} — официальная, с GitHub</span>`;
       progress = `<span class="md-progress" data-engine-progress><span class="md-bar"><i style="width:${e.stage === 'extract' ? 100 : progressPct(e).toFixed(1)}%"></i></span><span class="md-ptext">${esc(engineText(e))}</span></span>`;
       side = `<button type="button" class="btn btn-quiet btn-sm" data-act="engine-cancel"${e.stage === 'extract' ? ' disabled' : ''}>Отмена</button>`;
@@ -127,34 +124,34 @@ export function openModelsDialog(models) {
       main = `<span class="md-name">llama.cpp <span class="pill">Нужен для ответов</span></span>` +
         '<span class="md-desc">Движок, который запускает модели на этом компьютере. Скачивается один раз с GitHub (официальная сборка, ≈ 25–40 МБ).</span>' +
         (gpuName ? `<span class="md-meta">Найдена видеокарта: ${esc(gpuName)} — рекомендуем сборку для неё: ответы в разы быстрее.</span>` : '');
-      const cpuBtn = `<button type="button" class="btn ${gpuName ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="engine-install" data-variant="cpu"${models.canManage ? '' : ' disabled'}>${gpuName ? '' : icon('download')}Для процессора</button>`;
-      const gpuBtn = `<button type="button" class="btn ${gpuName ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="engine-install" data-variant="vulkan"${models.canManage ? '' : ' disabled'} data-tip="Быстрее, если есть видеокарта с поддержкой Vulkan (NVIDIA, AMD, Intel)">${gpuName ? icon('download') : ''}Для видеокарты</button>`;
+      const cpuBtn = `<button type="button" class="btn ${gpuName ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="engine-install" data-variant="cpu">${gpuName ? '' : icon('download')}Для процессора</button>`;
+      const gpuBtn = `<button type="button" class="btn ${gpuName ? 'btn-primary' : 'btn-ghost'} btn-sm" data-act="engine-install" data-variant="vulkan" data-tip="Быстрее, если есть видеокарта с поддержкой Vulkan (NVIDIA, AMD, Intel)">${gpuName ? icon('download') : ''}Для видеокарты</button>`;
       side = gpuName ? gpuBtn + cpuBtn : cpuBtn + gpuBtn;
     }
     // модель наготове: загружается после запуска приложения, начала промптов читаются заранее
-    const keep = llm.ready && !models.demo && !e
+    const keep = llm.ready && !e
       ? `<div class="md-row"><span class="md-icon">${icon('refresh')}</span>
         <span class="md-main"><span class="md-name">Держать модель наготове</span>
         <span class="md-desc">Модель загружается сразу после запуска приложения и заранее читает общие инструкции — первый ответ не ждёт загрузки, а каждый следующий начинается за секунды. Занимает память, пока приложение открыто.</span></span>
         <span class="md-side"><button type="button" class="btn btn-ghost btn-sm" data-act="llm-keep" aria-haspopup="menu" data-tip="Загружать модель заранее">${models.keepReady ? 'Включено' : 'Выключено'}${icon('chevron', 'i m-chev')}</button></span>
       </div>`
       : '';
-    return `<section class="md-section"><div class="md-head"><span>Движок запуска</span>${llm.ready && !models.demo ? '<span>работает без интернета</span>' : ''}</div><div class="md-list">
+    return `<section class="md-section"><div class="md-head"><span>Движок запуска</span>${llm.ready ? '<span>работает без интернета</span>' : ''}</div><div class="md-list">
       <div class="md-row md-engine"><span class="md-icon">${icon('cpu')}</span><span class="md-main">${main}${progress}</span><span class="md-side">${side}</span></div>${extra}${keep}
     </div></section>`;
   }
 
   function sttSection() {
     const s = models.stt;
-    const state = !s.ready ? `<span class="md-state muted">${models.canManage ? 'Не встроена в эту сборку' : 'В настольном приложении'}</span>`
+    const state = !s.ready ? '<span class="md-state muted">Не встроена в эту сборку</span>'
       : s.preparing ? '<span class="md-state muted"><span class="spinner"></span>Готовим к работе…</span>'
         : s.error ? `<span class="md-state muted" data-tip="${esc(s.error)}">${icon('info')}Не запустилась</span>`
           : `<span class="md-state">${icon('check')}Встроена</span>`;
-    const where = s.ready && models.canManage && !s.error
+    const where = s.ready && !s.error
       ? `<span class="md-meta">${s.device ? `Работает на видеокарте: ${esc(s.device)}` : 'Работает на процессоре'}</span>`
       : s.error ? `<span class="md-meta" title="${esc(s.error)}">${esc(s.error)}</span>` : '';
-    // вычитка надиктованного выбранной моделью (в превью — вместе с демо-диктовкой)
-    const polish = s.ready || models.demo
+    // вычитка надиктованного выбранной моделью
+    const polish = s.ready
       ? `<div class="md-row"><span class="md-icon">${icon('spark')}</span>
         <span class="md-main"><span class="md-name">Вычитка моделью</span>
         <span class="md-desc">После диктовки выбранная модель исправляет ошибочно распознанные слова, знаки препинания и запинки, не переписывая текст.${models.selected ? '' : ' Работает, когда выбрана модель.'}</span></span>
@@ -164,7 +161,7 @@ export function openModelsDialog(models) {
     const lang = s.ready
       ? `<button type="button" class="btn btn-ghost btn-sm" data-act="stt-lang" aria-haspopup="menu" data-tip="Язык, на котором вы диктуете">${esc(models.sttLangs[models.sttLang])}${icon('chevron', 'i m-chev')}</button>`
       : '';
-    // громкость компьютера на время записи — только в настольном приложении
+    // громкость компьютера на время записи (audio.rs)
     const duck = s.ready
       ? `<div class="md-row"><span class="md-icon">${icon('music')}</span>
         <span class="md-main"><span class="md-name">Тише во время записи</span>
@@ -205,7 +202,7 @@ export function openModelsDialog(models) {
       let side;
       if (models.isInstalled(c.id)) side = `<span class="md-state">${icon('check')}Установлена</span>`;
       else if (p) side = `<button type="button" class="btn btn-quiet btn-sm" data-act="cancel" data-id="${esc(c.id)}">Отмена</button>`;
-      else side = `<button type="button" class="btn btn-ghost btn-sm" data-act="download" data-id="${esc(c.id)}"${models.canManage ? '' : ' disabled'}>${icon('download')}Скачать</button>`;
+      else side = `<button type="button" class="btn btn-ghost btn-sm" data-act="download" data-id="${esc(c.id)}">${icon('download')}Скачать</button>`;
       const progress = p
         ? `<span class="md-progress"><span class="md-bar"><i style="width:${progressPct(p).toFixed(1)}%"></i></span><span class="md-ptext">${progressText(p)}</span></span>`
         : '';
@@ -221,10 +218,8 @@ export function openModelsDialog(models) {
   }
 
   function render() {
-    const note = models.canManage ? ''
-      : `<div class="md-note">${icon('info')}<span>Это превью интерфейса в браузере. Загрузка и подключение моделей работают в настольном приложении.</span></div>`;
     const scroll = body.parentElement ? body.parentElement.scrollTop : 0;
-    body.innerHTML = note + engineSection() + sttSection() + installedSection() + catalogSection();
+    body.innerHTML = engineSection() + sttSection() + installedSection() + catalogSection();
     if (body.parentElement) body.parentElement.scrollTop = scroll;
   }
 

@@ -3,7 +3,6 @@
  * llama.cpp (src-tauri/src/llm.rs), который скачивается по кнопке в окне «Локальные модели».
  * Без выбранной модели ИИ-функции отключены — разделы узнают об этом через ctx.ai.available;
  * генерировать текст можно, когда ещё и движок установлен (ctx.ai.ready).
- * В браузерном превью моделей нет; с ?demo в адресе есть демо-модель (models-demo.js).
  *
  * Скорость. Модель держится наготове: после запуска приложения она загружается в простое, и движок
  * заранее читает неизменные начала промптов разделов (registerPrefix → prepare → llm_warm) — запрос
@@ -15,10 +14,8 @@ import { desktop } from '../core/desktop.js';
 import { prefs, createBus } from '../core/util.js';
 import { toast } from './ui.js';
 import { CATALOG, STT_MODEL } from './models-catalog.js';
-import { createDemo } from './models-demo.js';
 import { createScheduler } from './models-queue.js';
 
-const demo = !desktop && new URLSearchParams(location.search).has('demo') ? createDemo() : null;
 let reqSeq = 0;
 const nextId = () => `r${Date.now().toString(36)}${(++reqSeq).toString(36)}`;
 
@@ -122,7 +119,6 @@ export function createModels() {
 
   /** Состояние движка: загружена ли модель и где она работает (видеокарта или процессор). */
   async function refreshLlm() {
-    if (!desktop || demo) return;
     try {
       const info = await desktop.invoke('llm_status');
       if (info && (info.loaded !== st.llm.loaded || info.gpu !== st.llm.gpu || info.ready !== st.llm.ready)) {
@@ -132,12 +128,11 @@ export function createModels() {
     } catch (e) { /* обновится при следующем запросе */ }
   }
 
-  /** Запрос к движку (или демо-модели) мимо очереди — его вызывают chat и generate. */
+  /** Запрос к движку мимо очереди — его вызывают chat и generate. */
   function rawChat({ messages = [], maxTokens = 2048, temperature = 0.7, think = false, tools, toolChoice, onDelta, onStatus, onProgress, signal, label = '', priority = 'user' } = {}) {
     const m = api.selected;
     if (!m) return Promise.reject(new Error('Локальная модель не выбрана'));
-    if (demo) return demo.chat({ messages, think, tools, toolChoice, onDelta, onStatus, onProgress, signal }).then((r) => ({ toolCalls: [], ...r, model: m }));
-    if (!desktop || !st.llm.ready) return Promise.reject(new Error('Движок запуска моделей не установлен'));
+    if (!st.llm.ready) return Promise.reject(new Error('Движок запуска моделей не установлен'));
     const id = nextId();
     const t0 = performance.now();
     let first = 0;
@@ -217,10 +212,6 @@ export function createModels() {
     get installed() { return st.installed; },
     /** Выбранная модель или null (тогда ИИ-функции недоступны). */
     get selected() { return st.installed.find((m) => m.id === st.selectedId && !m.missing) || null; },
-    /** Можно ли устанавливать модели (только в настольном приложении). */
-    get canManage() { return !!desktop; },
-    /** Демо-модель превью (адрес с ?demo). */
-    get demo() { return !!demo; },
     get loaded() { return st.loaded; },
     get dir() { return st.dir; },
 
@@ -245,40 +236,34 @@ export function createModels() {
     },
 
     async load() {
-      if (demo) {
-        st.installed = demo.models.slice();
-        st.llm = { ready: true, ctx: 8192, version: 'демо', variant: 'demo' };
-        if (!api.selected) st.selectedId = demo.models[0].id;
-      } else if (desktop) {
-        try {
-          let r = await desktop.invoke('models_list');
-          // скачанная модель из каталога, не попавшая в реестр (приложение закрыли, когда загрузка
-          // заканчивалась), — вернуть в список, а не скачивать заново
-          const files = new Set((r.files || []).map((f) => f.toLowerCase()));
-          const orphans = [...CATALOG, ...extra].filter((c) => c.file && files.has(c.file.toLowerCase())
-            && !(r.models || []).some((m) => m.id === c.id || String(m.path || '').toLowerCase().endsWith(c.file.toLowerCase())));
-          if (orphans.length) {
-            for (const c of orphans) await desktop.invoke('models_adopt', { id: c.id, name: c.name, file: c.file }).catch((e) => console.error('models_adopt', e));
-            r = await desktop.invoke('models_list');
-          }
-          st.installed = r.models || [];
-          st.stt = r.stt || st.stt;
-          prepareStt();
-          st.llm = r.llm || st.llm;
-          st.dir = r.dir || '';
-          st.downloads = new Map((r.downloads || []).map((d) => [d.id, { received: d.received, total: d.total }]));
-          const inst = st.llm.installing;
-          st.engine = inst ? { variant: inst.variant, stage: 'download', received: inst.received, total: inst.total } : null;
-        } catch (e) {
-          console.error('models_list', e);
+      try {
+        let r = await desktop.invoke('models_list');
+        // скачанная модель из каталога, не попавшая в реестр (приложение закрыли, когда загрузка
+        // заканчивалась), — вернуть в список, а не скачивать заново
+        const files = new Set((r.files || []).map((f) => f.toLowerCase()));
+        const orphans = [...CATALOG, ...extra].filter((c) => c.file && files.has(c.file.toLowerCase())
+          && !(r.models || []).some((m) => m.id === c.id || String(m.path || '').toLowerCase().endsWith(c.file.toLowerCase())));
+        if (orphans.length) {
+          for (const c of orphans) await desktop.invoke('models_adopt', { id: c.id, name: c.name, file: c.file }).catch((e) => console.error('models_adopt', e));
+          r = await desktop.invoke('models_list');
         }
-        if (!listening) {
-          listening = true;
-          desktop.listen('models:progress', (ev) => onProgress(ev.payload));
-          desktop.listen('llm:engine', (ev) => onEngine(ev.payload));
-          // распознавание речи готово / прогрелась видеокарта (stt.rs)
-          desktop.listen('stt:status', (ev) => { if (ev.payload) { st.stt = ev.payload; changed(); } });
-        }
+        st.installed = r.models || [];
+        st.stt = r.stt || st.stt;
+        prepareStt();
+        st.llm = r.llm || st.llm;
+        st.dir = r.dir || '';
+        st.downloads = new Map((r.downloads || []).map((d) => [d.id, { received: d.received, total: d.total }]));
+        const inst = st.llm.installing;
+        st.engine = inst ? { variant: inst.variant, stage: 'download', received: inst.received, total: inst.total } : null;
+      } catch (e) {
+        console.error('models_list', e);
+      }
+      if (!listening) {
+        listening = true;
+        desktop.listen('models:progress', (ev) => onProgress(ev.payload));
+        desktop.listen('llm:engine', (ev) => onEngine(ev.payload));
+        // распознавание речи готово / прогрелась видеокарта (stt.rs)
+        desktop.listen('stt:status', (ev) => { if (ev.payload) { st.stt = ev.payload; changed(); } });
       }
       st.loaded = true;
       changed();
@@ -286,7 +271,7 @@ export function createModels() {
 
     async download(catalogId) {
       const item = known(catalogId);
-      if (!item || !desktop || st.downloads.has(catalogId)) return;
+      if (!item || st.downloads.has(catalogId)) return;
       st.downloads.set(catalogId, { received: 0, total: item.size });
       changed();
       try {
@@ -299,12 +284,11 @@ export function createModels() {
     },
 
     async cancel(catalogId) {
-      if (desktop) await desktop.invoke('models_cancel', { id: catalogId }).catch(() => {});
+      await desktop.invoke('models_cancel', { id: catalogId }).catch(() => {});
     },
 
     /** Своя модель: выбрать файл .gguf на диске. Файл остаётся на месте, приложение его запоминает. */
     async importFile() {
-      if (!desktop) return null;
       let path;
       try {
         path = await desktop.openFile({
@@ -332,7 +316,6 @@ export function createModels() {
     },
 
     async remove(id) {
-      if (!desktop) return;
       try {
         await desktop.invoke('models_remove', { id });
       } catch (e) {
@@ -347,7 +330,7 @@ export function createModels() {
     // ───────── движок запуска (llama.cpp) ─────────
     /** Скачать и установить движок: 'cpu' — для процессора, 'vulkan' — с ускорением на видеокарте. */
     async installEngine(variant = 'cpu') {
-      if (!desktop || st.engine) return;
+      if (st.engine) return;
       st.engine = { variant, stage: 'download', received: 0, total: 0 };
       changed();
       try {
@@ -359,10 +342,9 @@ export function createModels() {
       }
     },
     async cancelEngine() {
-      if (desktop) await desktop.invoke('llm_engine_cancel').catch(() => {});
+      await desktop.invoke('llm_engine_cancel').catch(() => {});
     },
     async removeEngine() {
-      if (!desktop) return;
       try {
         st.llm = await desktop.invoke('llm_engine_remove');
       } catch (e) {
@@ -372,7 +354,6 @@ export function createModels() {
     },
     /** Выгрузить модель из памяти (загрузится снова при следующем запросе). */
     async unload() {
-      if (!desktop) return;
       try { st.llm = await desktop.invoke('llm_unload'); } catch (e) { /* уже выгружена */ }
       changed();
     },
@@ -385,7 +366,6 @@ export function createModels() {
     generate({ prompt, system = '', maxTokens = 512, temperature = 0.3, priority = 'user', signal, label = '' } = {}) {
       if (!api.selected) return Promise.reject(new Error('Локальная модель не выбрана'));
       const run = async (sig) => {
-        if (demo) return String(await demo.generate({ prompt, system }) || '');
         const messages = [];
         if (String(system || '').trim()) messages.push({ role: 'system', content: String(system) });
         messages.push({ role: 'user', content: String(prompt || '') });
@@ -432,7 +412,7 @@ export function createModels() {
      *  touch — ещё и шаг генерации: веса, вытесненные системой из памяти, вернутся. → Promise. */
     prepare({ touch = false } = {}) {
       const m = api.selected;
-      if (!m || demo || !desktop || !st.llm.ready) return Promise.resolve(null);
+      if (!m || !st.llm.ready) return Promise.resolve(null);
       if (preparing) return preparing;
       const list = [];
       for (const fn of prefixes.values()) {
@@ -451,7 +431,7 @@ export function createModels() {
      *  она прогревается, пока он печатает. Дёшево — можно звать на каждый ввод. */
     touch() {
       const m = api.selected;
-      if (!m || demo || !desktop || !st.llm.ready || preparing) return;
+      if (!m || !st.llm.ready || preparing) return;
       const loaded = st.llm.loaded === m.id;
       if (!loaded && !api.keepReady) return;           // модель не держим — грузим по запросу
       if (!loaded || Date.now() - lastLlm > STALE_MS) api.prepare({ touch: true });
@@ -483,7 +463,7 @@ export function createModels() {
     /** Сделать звук компьютера тише (true) или вернуть (false). Вызовы идут строго по очереди:
      *  «вернуть» не обгонит «тише» у очень короткой записи. → { active, level } или null. */
     duck(on) {
-      if (!desktop || (on && !api.sttDuck)) return duckChain;
+      if (on && !api.sttDuck) return duckChain;
       duckChain = duckChain.then(() => desktop.invoke('audio_duck', { on: !!on })).catch(() => null);
       return duckChain;
     },
@@ -494,12 +474,10 @@ export function createModels() {
     set sttPolish(v) { prefs.set('stt.polish', !!v); changed(); },
 
     /** Текст появляется по ходу речи (диктовка через stt_stream_*). */
-    get sttStreaming() { return !!demo || !!(desktop && st.stt.ready && st.stt.streaming); },
+    get sttStreaming() { return !!(st.stt.ready && st.stt.streaming); },
 
     /** Голосовой ввод: WAV → текст целиком через встроенное распознавание (stt.rs). */
     async transcribe(wav) {
-      if (demo) return demo.sttStream().finish();
-      if (!desktop) throw new Error('Распознавание речи работает в настольном приложении');
       if (!st.stt.ready) throw new Error('В эту сборку не встроено распознавание речи — переустановите приложение');
       const bytes = new Uint8Array(await wav.arrayBuffer());
       const text = await desktop.invoke('stt_transcribe', bytes, { headers: { 'x-lang': api.sttLang } });
@@ -513,8 +491,7 @@ export function createModels() {
      * cancel() }. onText({ committed, partial }) — черновик: закреплённые фразы и текущая.
      */
     sttStream({ onText } = {}) {
-      if (demo) return demo.sttStream({ onText });
-      if (!desktop || !st.stt.ready) throw new Error('Распознавание речи работает в настольном приложении');
+      if (!st.stt.ready) throw new Error('В эту сборку не встроено распознавание речи — переустановите приложение');
       const ch = desktop.channel((ev) => { if (ev && ev.kind === 'text' && onText) onText(ev); });
       let id = null, closed = false, failed = null, queue = [], queued = 0, chain = Promise.resolve();
       const started = desktop.invoke('stt_stream_start', { lang: api.sttLang, onEvent: ch })
@@ -560,7 +537,7 @@ export function createModels() {
 
   /** Модель распознавания выбранного языка — в память заранее, чтобы первая диктовка не ждала. */
   function prepareStt() {
-    if (desktop && st.stt.ready) desktop.invoke('stt_prepare', { lang: api.sttLang }).catch((e) => console.warn('stt_prepare', e));
+    if (st.stt.ready) desktop.invoke('stt_prepare', { lang: api.sttLang }).catch((e) => console.warn('stt_prepare', e));
   }
 
   function markLoaded(id) {

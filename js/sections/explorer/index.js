@@ -160,12 +160,12 @@ function createService(ctx) {
     openViewer({ store, svc: api, ctx, list: pool, index: pool.findIndex((x) => x.id === id) });
   }
 
-  /** Открыть программой Windows по умолчанию (в превью — во вкладке браузера). */
+  /** Открыть программой по умолчанию. */
   async function open(ids) {
     const list = ids.map((id) => store.get(id)).filter(Boolean);
     if (list.length > 8 && !(await confirmDialog({ title: `Открыть ${filesWord(list.length)}?`, text: 'Каждый файл откроется в своей программе.', ok: 'Открыть' }))) return;
     for (const e of list) {
-      if (store.native && isRunnable(e.name)) {
+      if (isRunnable(e.name)) {
         const ok = await confirmDialog({
           title: `Запустить «${e.name}»?`,
           text: `${typeLabel(e.name)} — файл запустится как программа на этом компьютере. Открывайте только файлы из источников, которым доверяете.`,
@@ -361,7 +361,7 @@ function createService(ctx) {
     get: (id) => { const e = store.get(id); return e ? fileRef(e) : null; },
     /** Открыть файл прямо в приложении — окном просмотра поверх раздела, откуда его открыли. */
     open: (id) => viewFile(id),
-    /** Открыть файл программой по умолчанию (в превью — в новой вкладке). */
+    /** Открыть файл программой по умолчанию. */
     run: (id) => open([id]),
     /** Сохранить файлы в Проводник без своего уведомления → { items, failed: [{ name, error }] }. */
     async save(files, { source = 'link' } = {}) {

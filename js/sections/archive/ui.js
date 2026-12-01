@@ -200,7 +200,7 @@ export function createView(host, ctx, svc) {
     }
     const text = sumBox.querySelector('.lp-sum-text');
     const more = sumBox.querySelector('[data-a="sum-more"]');
-    // «Развернуть» — только если текст не уместился (в скрытой панели кадров нет — подстраховка таймером)
+    // «Развернуть» — только если текст не уместился (в свёрнутом окне кадров нет — подстраховка таймером)
     const fits = () => { if (more && text && text.isConnected) more.hidden = !(S.sumOpen || text.scrollHeight > text.clientHeight + 2); };
     requestAnimationFrame(fits);
     setTimeout(fits, 150);
@@ -404,7 +404,7 @@ export function createView(host, ctx, svc) {
       { icon: 'spark', label: 'Автовыжимки групп', sub: 'Модель сама обновляет выжимку открытой группы', checked: auto, onSelect: () => { store.setSetting('autoSummary', !auto); if (!auto) scheduleAutoSummary(500); } },
       '-',
       { icon: 'upload', label: 'Импорт из файла…', sub: 'Архив .omniarchive.json первой версии приложения', onSelect: () => importPicker.click() },
-      ...(store.native ? [{ icon: 'folder', label: 'Показать папку архива', onSelect: () => store.reveal().catch((e) => ctx.toast(String(e))) }] : []),
+      { icon: 'folder', label: 'Показать папку архива', onSelect: () => store.reveal().catch((e) => ctx.toast(String(e))) },
     ], { placement: 'bottom', align: 'end' });
   }
 

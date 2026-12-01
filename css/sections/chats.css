@@ -616,7 +616,6 @@
 .chats .ch-pl-foot { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .chats .ch-pl-state { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12.5px; color: var(--text-2); }
 .chats .ch-pl-state .i { width: 15px; height: 15px; }
-.chats .ch-pl-hint { font-size: 12px; color: var(--text-3); }
 .chats .ch-pl-prog { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .chats .ch-pl-ptext { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .chats .ch-pl-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; font-size: 13.5px; color: var(--text-3); }

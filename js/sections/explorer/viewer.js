@@ -308,8 +308,8 @@ export function openViewer({ list, index = 0, store, svc, ctx }) {
     <span class="vw-gap"></span>
     <button type="button" class="btn btn-quiet" data-cmd="attach">${icon('paperclip')}В ИИ-панель</button>
     <button type="button" class="btn btn-quiet" data-cmd="save" hidden>${icon('upload')}Сохранить в Проводник</button>
-    ${store.native ? `<button type="button" class="btn btn-quiet" data-cmd="reveal">${icon('folder')}Показать в папке</button>` : ''}
-    <button type="button" class="btn btn-ghost" data-cmd="run">${icon('external')}${store.native ? 'Открыть в программе' : 'Открыть во вкладке'}</button>
+    <button type="button" class="btn btn-quiet" data-cmd="reveal">${icon('folder')}Показать в папке</button>
+    <button type="button" class="btn btn-ghost" data-cmd="run">${icon('external')}Открыть в программе</button>
   </div>`);
   const dlg = openDialog({ title: '', body, footer: foot, width: 1480, className: 'modal-viewer', onClose: cleanup });
   const title = dlg.el.querySelector('.modal-title'), sub = dlg.el.querySelector('.modal-sub');
@@ -370,7 +370,7 @@ export function openViewer({ list, index = 0, store, svc, ctx }) {
 
     const src = sourceOf(store, item);
     const env = {
-      stage, tools, store, svc, ctx, native: !!store.native, entry: item.id ? item : null, memo: memoOf(item),
+      stage, tools, store, svc, ctx, entry: item.id ? item : null, memo: memoOf(item),
       alive: () => my === token,
       url(bytes, type = '') {
         const u = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], { type }));
