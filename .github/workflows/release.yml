@@ -30,9 +30,9 @@ jobs:
       APPIMAGE_EXTRACT_AND_RUN: 1
       NO_STRIP: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -52,7 +52,7 @@ jobs:
             gstreamer1.0-pulseaudio gstreamer1.0-libav libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
 
       - name: Кэш сборки Rust
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -61,7 +61,7 @@ jobs:
           key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
 
       - name: Кэш распознавания речи
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.os == 'Windows' && '~\AppData\Local\OmniArchive-build\downloads' || '~/.cache/omniarchive-build/downloads' }}
           key: stt-${{ runner.os }}-${{ hashFiles('scripts/stt.js') }}
@@ -74,7 +74,7 @@ jobs:
       - name: Сборка
         run: npm run dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: omniarchive-${{ matrix.name }}
           path: dist/*
@@ -87,7 +87,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: omniarchive-Linux
           path: pkg
@@ -116,8 +116,8 @@ jobs:
     needs: [build, smoke-linux]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: files
           merge-multiple: true
